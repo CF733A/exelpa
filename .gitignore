@@ -1,0 +1,5 @@
+incoming/**/*.xlsx
+incoming/**/*.zip
+incoming/**/*.scv
+.env
+*.log
