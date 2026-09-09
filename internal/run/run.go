@@ -1,0 +1,97 @@
+// сборка приложения
+package run
+
+import (
+	"context"
+	"fmt"
+
+	"exelpa-v2/internal/application"
+	"exelpa-v2/internal/bankalias"
+	"exelpa-v2/internal/config"
+	"exelpa-v2/internal/importer"
+	"exelpa-v2/internal/statement"
+	"exelpa-v2/internal/storage/postgres"
+)
+
+const (
+	statementIncomingDir = "storage/incoming/transactions"
+	statementArchiveDir  = "storage/archive"
+	statementErrDir      = "storage/err"
+)
+
+// приложение
+type App struct {
+	Owners          *application.OwnerService
+	Banks           *application.BankService
+	Accounts        *application.AccountService
+	ClientGroups    *application.ClientGroupService
+	Import          *importer.Service
+	TransactionView *application.TransactionViewService
+
+	Statement      *statement.Service
+	StatementFiles *statement.Manager
+
+	ServerAddr string
+}
+
+// инициализация
+func New(ctx context.Context) (*App, func(), error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pool, err := postgres.NewPool(ctx, cfg.DSN())
+	if err != nil {
+		return nil, nil, fmt.Errorf("connect to database: %w", err)
+	}
+
+	ownerRepo := postgres.NewOwnerRepository(pool)
+	bankRepo := postgres.NewBankRepository(pool)
+	accountRepo := postgres.NewAccountRepository(pool)
+	groupRepo := postgres.NewClientGroupRepository(pool)
+	transactionRepo := postgres.NewTransactionRepository(pool)
+	transitTransactionRepo := postgres.NewTransitTransactionRepository(pool)
+
+	groups := application.NewClientGroupService(groupRepo, &clientGroupTxRunner{pool: pool})
+	owners := application.NewOwnerService(ownerRepo, groupRepo)
+	banks := application.NewBankService(bankRepo)
+	accounts := application.NewAccountService(
+		accountRepo,
+		ownerRepo,
+		bankRepo,
+	)
+	transactions := application.NewTransactionService(transactionRepo, transitTransactionRepo)
+	transactionView := application.NewTransactionViewService(transactionRepo, transitTransactionRepo)
+
+	if err := bankalias.Seed(ctx, banks); err != nil {
+		return nil, nil, fmt.Errorf("seed bank catalog: %w", err)
+	}
+
+	app := &App{
+		Owners:          owners,
+		Banks:           banks,
+		Accounts:        accounts,
+		ClientGroups:    groups,
+		TransactionView: transactionView,
+		ServerAddr:      ":" + cfg.ServerPort,
+	}
+
+	app.Import = importer.NewService(&importTxRunner{pool: pool})
+
+	app.Statement = statement.NewService(statement.Deps{
+		Owners:   owners,
+		Accounts: accounts,
+		Rows:     transactions,
+	}, []statement.BankParser{
+		statement.NewVTBParser(),
+		statement.NewTochkaParser(),
+	})
+	app.StatementFiles = statement.NewManager(statementIncomingDir, statementArchiveDir, statementErrDir)
+
+	cleanup := func() {
+		pool.Close()
+	}
+
+	return app, cleanup, nil
+}

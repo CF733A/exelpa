@@ -1,5 +1,12 @@
-incoming/**/*.xlsx
-incoming/**/*.zip
-incoming/**/*.scv
+storage/incoming/**/*.xlsx
+storage/incoming/**/*.zip
+storage/incoming/**/*.scv
+storage/archive/
+storage/err/
 .env
 *.log
+.git
+*.md
+tmp/
+bin/
+openspec/

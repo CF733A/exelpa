@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EXELPA</title>
+<style>
+:root{--yellow:#f6c927;--lime:#b8ed18;--bg:#f5f6f8;--text:#171717;--muted:#7b7f87;--line:#e5e7eb}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{height:86px;background:var(--yellow);display:flex;align-items:center;padding:0 34px;font-size:25px;font-weight:700}
+.app{display:flex;min-height:calc(100vh - 86px)}
+.main-nav{width:235px;background:#fff;border-right:1px solid var(--line);padding:20px 13px}
+.nav-btn,.sub-btn{width:100%;border:0;background:transparent;cursor:pointer;text-align:left;border-radius:10px;font-size:14px}
+.nav-btn{height:50px;padding:0 16px;margin-bottom:6px;color:#4b4d52}.nav-btn:hover{background:#f1f2f4}.nav-btn.active{background:var(--lime);font-weight:700;color:#111}
+.subnav{width:220px;padding:20px 14px;background:#fafafa;border-right:1px solid var(--line)}
+.sub-btn{padding:13px 15px;margin-bottom:6px;background:#fff;border:1px solid var(--line)}.sub-btn:hover{background:#f3f4f6}
+.content{flex:1;padding:38px 44px;overflow:auto}.panel{display:none;max-width:850px}.panel.active{display:block}
+h1,h2{margin:0 0 9px}h2{font-size:24px}p{color:var(--muted);font-size:14px;line-height:1.5}
+.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:25px;margin-top:22px;box-shadow:0 5px 20px #00000008}
+.field{display:block;margin:16px 0}.field span{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+input,select{width:min(100%,430px);height:42px;border:1px solid #d8dbe0;border-radius:9px;padding:0 12px;background:#fff;font-size:14px}
+.action{margin-top:10px;padding:11px 19px;border:0;border-radius:9px;background:var(--lime);font-weight:700;cursor:pointer}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:20px}.row{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}.clickable{cursor:pointer;display:flex;justify-content:space-between}.clickable:hover{box-shadow:0 4px 12px #0000000b}
+.small{display:block;color:var(--muted);font-size:12px;margin-top:5px}
+.drop{margin-top:20px;width:min(100%,650px);height:230px;border:2px dashed #ccd0d6;border-radius:14px;background:#fafbfc;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:.15s}
+.drop.over{border-color:#a8d600;background:#f7fddd}.drop strong{font-size:15px}.drop span{font-size:13px;color:var(--muted);margin:8px}
+.file-btn{background:var(--lime);padding:10px 17px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer}.status{margin-top:14px;font-size:13px;font-weight:700}
+.history{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-top:20px}.log{display:grid;grid-template-columns:170px 130px 1fr;padding:13px 16px;border-bottom:1px solid var(--line);font-size:13px}.log:last-child{border:0}.muted{color:var(--muted)}
+@media(max-width:850px){.main-nav{width:190px}.subnav{width:190px}.content{padding:25px}}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.hint{color:#666;margin-top:0}.field b{color:#c33}.error{margin:12px 0;padding:10px;border-radius:8px;background:#fff0f0;color:#b42318}@media(max-width:700px){.form-grid{grid-template-columns:1fr}}.primary{margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:var(--lime);color:#111;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 6px #00000012;transition:.15s}.primary:hover{filter:brightness(.96);box-shadow:0 4px 10px #00000018}.primary:active{transform:translateY(1px)}</style>
+
+<style id="save-button-fix">
+button.primary{
+  appearance:none !important;
+  -webkit-appearance:none !important;
+  border:0 !important;
+  border-radius:10px !important;
+  background:#a8ef00 !important;
+  color:#111 !important;
+  padding:12px 22px !important;
+  font-family:inherit !important;
+  font-size:15px !important;
+  font-weight:700 !important;
+  line-height:1.2 !important;
+  cursor:pointer !important;
+  box-shadow:0 2px 6px rgba(0,0,0,.10) !important;
+}
+button.primary:hover{
+  background:#9be600 !important;
+  box-shadow:0 4px 10px rgba(0,0,0,.14) !important;
+}
+button.primary:active{
+  transform:translateY(1px) !important;
+}
+</style>
+
+
+<style id="account-dropzone-style">
+.drop-zone{
+  min-height:180px;
+  border:2px dashed #cfd6dc;
+  border-radius:12px;
+  background:#fafbfc;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  text-align:center;
+  transition:.15s;
+}
+.drop-zone.dragover{
+  border-color:#a8ef00;
+  background:#f6ffe1;
+}
+.drop-icon{font-size:28px;font-weight:700;line-height:1}
+.drop-title{font-size:17px;font-weight:700}
+.drop-subtitle{font-size:13px;color:#777}
+.file-button{
+  display:inline-block;
+  padding:10px 16px;
+  border-radius:8px;
+  background:#a8ef00;
+  color:#111;
+  font-weight:700;
+  cursor:pointer;
+}
+.file-button:hover{filter:brightness(.96)}
+.file-name{font-size:13px;color:#666;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.import-status{margin-top:12px;font-size:14px;color:#555}
+</style>
+
+
+<style id="unified-import-style">
+.import-card{padding:24px}.import-description{margin:0 0 18px;color:#666;font-size:14px}
+.unified-drop-zone{min-height:190px;border:2px dashed #cfd6dc;border-radius:12px;background:#fafbfc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;transition:.15s}
+.unified-drop-zone.dragover{border-color:#a8ef00;background:#f6ffe1}.drop-icon{font-size:28px;font-weight:700;line-height:1}.drop-title{font-size:17px;font-weight:700}.drop-subtitle{font-size:13px;color:#777}
+.unified-file-button{display:inline-block;padding:10px 16px;border-radius:8px;background:#a8ef00;color:#111;font-weight:700;cursor:pointer}.unified-file-button:hover{filter:brightness(.96)}
+.unified-file-name{font-size:13px;color:#666;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.import-status{margin-top:12px;font-size:14px;color:#555}
+</style>
+
+<style id="delete-group-modal-style">.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;z-index:1000}.modal{width:min(92%,430px);background:#fff;border-radius:14px;padding:24px;box-shadow:0 15px 45px rgba(0,0,0,.22)}.modal h3{margin:0 0 10px;font-size:20px}.modal p{margin:0 0 16px}.modal input{width:100%;height:44px;border:1px solid #d8dbe0;border-radius:9px;padding:0 12px;font-size:14px}.modal-error{margin-top:10px;padding:9px 11px;border-radius:8px;background:#fff0f0;color:#b42318;font-size:13px}.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.modal-cancel{padding:11px 18px;border:1px solid #d8dbe0;border-radius:9px;background:#fff;font-weight:700;cursor:pointer}</style>
+</head>
+<body>
+<header>EXELPA</header>
+<div class="app">
+<nav class="main-nav">
+<button class="nav-btn active" onclick="section('groups',this)">Группа компаний</button>
+<button class="nav-btn" onclick="section('companies',this)">Компании</button>
+<button class="nav-btn" onclick="section('accounts',this)">Счета</button>
+<button class="nav-btn" onclick="section('banks',this)">Банки</button>
+<button class="nav-btn" onclick="section('statements',this)">Выписки</button>
+<button class="nav-btn" onclick="section('history',this)">История операций</button>
+</nav>
+
+<div id="groupsNav" class="subnav">
+<button class="sub-btn" onclick="showGroups('groups-view')">Просмотр групп</button>
+<button class="sub-btn" onclick="show('groups-add')">Добавить группу</button>
+<button class="sub-btn" onclick="showGroups('groups-edit')">Изменить группу</button>
+<button class="sub-btn" onclick="showGroups('groups-delete')">Удалить группу</button>
+</div>
+<div id="companiesNav" class="subnav" hidden>
+<button class="sub-btn" onclick="showCompanies('companies-view')">Просмотр компаний</button>
+<button class="sub-btn" onclick="showCompanies('companies-add')">Добавить компанию</button>
+<button class="sub-btn" onclick="showCompanies('companies-edit')">Изменить компанию</button>
+<button class="sub-btn" onclick="showCompanies('companies-delete')">Удалить компанию</button>
+</div>
+<div id="accountsNav" class="subnav" hidden>
+<button class="sub-btn" onclick="show('accounts-view')">Просмотр счетов</button>
+<button class="sub-btn" onclick="show('accounts-add')">Добавить счёт</button>
+<button class="sub-btn" onclick="show('accounts-edit')">Изменить счёт</button>
+<button class="sub-btn" onclick="show('accounts-delete')">Удалить счёт</button>
+<button class="sub-btn" onclick="show('accounts-import')">Импорт</button>
+</div>
+<div id="banksNav" class="subnav" hidden>
+<button class="sub-btn" onclick="showBanks('banks-view')">Просмотр банков</button>
+<button class="sub-btn" onclick="show('banks-add')">Добавить банк</button>
+<button class="sub-btn" onclick="showBanks('banks-edit')">Изменить банк</button>
+<button class="sub-btn" onclick="showBanks('banks-delete')">Удалить банк</button>
+</div>
+<div id="statementsNav" class="subnav" hidden>
+<button class="sub-btn" onclick="show('statements-import')">Импорт</button>
+<button class="sub-btn" onclick="show('statements-export')">Экспорт</button>
+</div>
+<div id="historyNav" class="subnav" hidden>
+<button class="sub-btn" onclick="show('history-all')">Все операции</button>
+<button class="sub-btn" onclick="show('history-success')">Успешные</button>
+<button class="sub-btn" onclick="show('history-failed')">Неуспешные</button>
+</div>
+
+<main class="content">
+<section id="welcome" class="panel active"><h2>Добро пожаловать</h2><p>Выберите действие из меню слева.</p></section>
+
+<section id="groups-view" class="panel"><h2>Группы компаний</h2><p>Нажмите на группу, чтобы открыть компании с применённым фильтром.</p><div class="list" id="groupsList"></div></section>
+
+<section id="groups-add" class="panel"><h2>Добавить группу</h2><div class="card"><label class="field"><span>Название группы</span><input id="groupAddName"></label><div id="groupAddError" class="error" style="display:none"></div><button class="action" type="button" onclick="createGroup()">Добавить</button></div></section>
+<section id="groups-edit" class="panel"><h2>Изменить группу</h2><div class="card"><label class="field"><span>Группа</span><select id="groupEditSelect" onchange="loadGroupForEdit()"><option value="">Выберите группу</option></select></label><label class="field"><span>Новое название</span><input id="groupEditName"></label><div id="groupEditError" class="error" style="display:none"></div><button class="action" type="button" onclick="saveGroupEdit()">Изменить</button></div></section>
+<section id="groups-delete" class="panel"><h2>Удалить группу</h2><div class="card"><label class="field"><span>Группа</span><select id="deleteGroupSelect"><option value="">Выберите группу</option></select></label><button class="action" type="button" onclick="openDeleteGroupConfirm()">Удалить</button></div></section>
+<div id="deleteGroupModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Подтверждение удаления</h3><p>Для подтверждения введите <b>удалить</b>.</p><input id="deleteGroupConfirmInput" type="text" placeholder="Введите: удалить" autocomplete="off"><div id="deleteGroupError" class="modal-error" style="display:none"></div><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteGroupConfirm()">Отмена</button><button class="danger" type="button" onclick="confirmDeleteGroup()">Удалить</button></div></div></div>
+
+<section id="companies-view" class="panel"><h2>Компании</h2><p>ИП и ООО находятся в одной сущности.</p><div class="card"><label class="field"><span>Группа</span><select id="companyFilter" onchange="filterCompanies()"><option value="">Все группы</option></select></label></div><div class="list" id="companyList"></div></section>
+<section id="companies-add" class="panel"><h2>Добавить компанию</h2><div class="card"><p class="hint">Заполните либо Фамилию и Имя, либо Наименование компании. Оба варианта одновременно заполнять нельзя.</p><div class="form-grid"><label class="field"><span>Фамилия <b>*</b></span><input id="companyLastName" type="text" placeholder="Фамилия"></label><label class="field"><span>Имя <b>*</b></span><input id="companyFirstName" type="text" placeholder="Имя"></label><label class="field"><span>Отчество</span><input id="companyMiddleName" type="text" placeholder="Отчество"></label><label class="field"><span>Наименование <b>*</b></span><input id="companyName" type="text" placeholder="Наименование компании"></label><label class="field"><span>Группа</span><select id="companyGroup"><option value="">Выберите группу</option></select></label></div><div id="companyFormError" class="error" style="display:none"></div><button class="action" type="button" onclick="createCompany()">Добавить</button></div></section>
+<section id="companies-edit" class="panel">
+<h2>Изменить компанию</h2>
+<div class="card">
+<label class="field"><span>Компания</span>
+<select id="editCompanySelect" onchange="loadCompanyForEdit()">
+<option value="">Выберите компанию</option>
+</select>
+</label>
+</div>
+<div id="editCompanyForm" class="card" style="display:none;margin-top:16px;">
+<h3>Данные компании</h3>
+<p class="hint">Заполните либо Фамилию и Имя, либо Наименование компании.</p>
+<div class="form-grid">
+<label class="field"><span>Фамилия <b>*</b></span><input id="editLastName" type="text" placeholder="Фамилия"></label>
+<label class="field"><span>Имя <b>*</b></span><input id="editFirstName" type="text" placeholder="Имя"></label>
+<label class="field"><span>Отчество</span><input id="editMiddleName" type="text" placeholder="Отчество"></label>
+<label class="field"><span>Наименование <b>*</b></span><input id="editCompanyName" type="text" placeholder="Наименование компании"></label>
+<label class="field"><span>Группа</span><select id="editCompanyGroup"><option value="">Выберите группу</option></select></label>
+</div>
+<div id="editCompanyError" class="error" style="display:none;margin-top:14px;"></div>
+<button class="primary" type="button" onclick="saveCompanyChanges()">Сохранить изменения</button>
+</div>
+</section>
+<section id="companies-delete" class="panel"><h2>Удалить компанию</h2><div class="card"><label class="field"><span>Компания</span><select id="deleteCompanySelect"><option value="">Выберите компанию</option></select></label><button class="action" type="button" onclick="openDeleteCompanyConfirm()">Удалить</button></div></section>
+<div id="deleteCompanyModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Удаление компании</h3><p id="deleteCompanyText">Вы действительно хотите удалить выбранную компанию?</p><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteCompanyConfirm()">Нет</button><button class="danger" type="button" onclick="confirmDeleteCompany()">Да</button></div></div></div>
+
+<section id="accounts-view" class="panel"><h2>Счета</h2><p>Выберите компанию в фильтре, чтобы увидеть только её счета.</p><div class="card"><label class="field"><span>Компания</span><select id="accountCompanyFilter" onchange="filterAccounts()"><option value="">Все компании</option><option>ООО «Компания Альфа»</option><option>ИП Иванов Иван Иванович</option><option>ООО «Бета»</option><option>ИП Петров Пётр Петрович</option></select></label></div><div class="list" id="accountList">
+<div class="row account" data-company="ООО «Компания Альфа»"><b>40702810000000000001</b><span class="small">ООО «Компания Альфа» · Сбербанк</span></div>
+<div class="row account" data-company="ООО «Компания Альфа»"><b>40702810000000000003</b><span class="small">ООО «Компания Альфа» · ВТБ</span></div>
+<div class="row account" data-company="ИП Иванов Иван Иванович"><b>40802810000000000011</b><span class="small">ИП Иванов Иван Иванович · Альфа-Банк</span></div>
+<div class="row account" data-company="ООО «Бета»"><b>40702810000000000002</b><span class="small">ООО «Бета» · Сбербанк</span></div>
+<div class="row account" data-company="ИП Петров Пётр Петрович"><b>40802810000000000022</b><span class="small">ИП Петров Пётр Петрович · ВТБ</span></div>
+</div></section>
+<section id="accounts-add" class="panel"><h2>Добавить счёт</h2><div class="card"><label class="field"><span>Компания</span><select><option>Выберите существующую компанию</option><option>ООО «Компания Альфа»</option><option>ИП Иванов Иван Иванович</option></select></label><label class="field"><span>Банк</span><select><option>Выберите существующий банк</option><option>Сбербанк</option><option>ВТБ</option><option>Альфа-Банк</option></select></label><label class="field"><span>Номер счёта</span><input></label><button class="action">Добавить</button></div></section>
+<section id="accounts-edit" class="panel">
+<h2>Изменить счёт</h2>
+
+<div class="card">
+  <label class="field">
+    <span>Компания</span>
+    <select id="editAccountCompany" onchange="loadAccountsForEdit()">
+      <option value="">Выберите компанию</option>
+      <option value="ООО «Компания Альфа»">ООО «Компания Альфа»</option>
+      <option value="ИП Иванов Иван Иванович">ИП Иванов Иван Иванович</option>
+      <option value="ООО «Бета»">ООО «Бета»</option>
+      <option value="ИП Петров Пётр Петрович">ИП Петров Пётр Петрович</option>
+    </select>
+  </label>
+</div>
+
+<div id="editAccountChoice" class="card" style="display:none;margin-top:16px;">
+  <label class="field">
+    <span>Счёт</span>
+    <select id="editAccountSelect" onchange="loadAccountForEdit()">
+      <option value="">Выберите счёт</option>
+    </select>
+  </label>
+</div>
+
+<div id="editAccountForm" class="card" style="display:none;margin-top:16px;">
+  <h3>Данные счёта</h3>
+  <div class="form-grid">
+    <label class="field">
+      <span>Номер счёта</span>
+      <input id="editAccountNumber" type="text" placeholder="Номер счёта">
+    </label>
+    <label class="field">
+      <span>Банк</span>
+      <select id="editAccountBank">
+        <option>Сбербанк</option>
+        <option>ВТБ</option>
+        <option>Альфа-Банк</option>
+      </select>
+    </label>
+  </div>
+  <button class="primary" type="button" onclick="saveAccountChanges()">Сохранить изменения</button>
+</div>
+</section>
+<section id="accounts-delete" class="panel">
+<h2>Удалить счёт</h2>
+
+<div class="card">
+  <label class="field">
+    <span>Владелец</span>
+    <select id="deleteAccountCompany" onchange="loadAccountsForDelete()">
+      <option value="">Выберите владельца</option>
+      <option value="ООО «Компания Альфа»">ООО «Компания Альфа»</option>
+      <option value="ИП Иванов Иван Иванович">ИП Иванов Иван Иванович</option>
+      <option value="ООО «Бета»">ООО «Бета»</option>
+      <option value="ИП Петров Пётр Петрович">ИП Петров Пётр Петрович</option>
+    </select>
+  </label>
+</div>
+
+<div id="deleteAccountChoice" class="card" style="display:none;margin-top:16px;">
+  <label class="field">
+    <span>Счёт</span>
+    <select id="deleteAccountSelect" onchange="showDeleteAccount()">
+      <option value="">Выберите счёт</option>
+    </select>
+  </label>
+</div>
+
+<div id="deleteAccountConfirm" class="card" style="display:none;margin-top:16px;">
+  <h3>Удаление счёта</h3>
+  <p id="deleteAccountInfo" class="hint"></p>
+  <button class="danger" type="button" onclick="deleteSelectedAccount()">Удалить счёт</button>
+</div>
+</section>
+<section id="accounts-import" class="panel"><h2>Импорт счетов</h2><div class="card import-card">
+<h3>Загрузка файла</h3><p class="import-description">Перетащите файл в область ниже или выберите его на компьютере.</p>
+<div id="accountDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл сюда</div><div class="drop-subtitle">или</div>
+<label class="unified-file-button">Выбрать файл<input id="accountFileInput" type="file" hidden></label><div id="accountFileName" class="unified-file-name">Файл не выбран</div></div>
+<button class="primary" type="button" onclick="importAccountFile()">Импортировать</button><div id="accountImportStatus" class="import-status"></div></div></section>
+
+<section id="banks-view" class="panel"><h2>Банки</h2><p>Список банков, используемых для привязки счетов.</p><div class="list" id="banksList"></div></section>
+<section id="banks-add" class="panel"><h2>Добавить банк</h2><div class="card"><label class="field"><span>Название банка</span><input id="bankAddName" placeholder="Введите название банка"></label><label class="field"><span>БИК</span><input id="bankAddBik" placeholder="Введите БИК"></label><div id="bankAddError" class="error" style="display:none"></div><button class="action" type="button" onclick="createBank()">Добавить</button></div></section>
+<section id="banks-edit" class="panel">
+<h2>Изменить банк</h2>
+
+<div class="card">
+  <label class="field">
+    <span>Банк</span>
+    <select id="editBankSelect" onchange="loadBankForEdit()">
+      <option value="">Выберите банк</option>
+    </select>
+  </label>
+</div>
+
+<div id="editBankForm" class="card" style="display:none;margin-top:16px;">
+  <h3>Данные банка</h3>
+  <div class="form-grid">
+    <label class="field">
+      <span>Название банка</span>
+      <input id="editBankName" type="text" placeholder="Название банка">
+    </label>
+    <label class="field">
+      <span>БИК</span>
+      <input id="editBankBik" type="text" placeholder="БИК">
+    </label>
+  </div>
+  <div id="editBankError" class="error" style="display:none;margin-top:14px;"></div>
+  <button class="primary" type="button" onclick="saveBankChanges()">Сохранить изменения</button>
+</div>
+</section>
+<section id="banks-delete" class="panel"><h2>Удалить банк</h2><div class="card"><label class="field"><span>Банк</span><select id="deleteBankSelect"><option value="">Выберите существующий банк</option></select></label><button class="action" type="button" onclick="openDeleteBankConfirm()">Удалить</button></div></section>
+<div id="deleteBankModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Удаление банка</h3><p id="deleteBankText">Вы действительно хотите удалить выбранный банк?</p><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteBankConfirm()">Нет</button><button class="danger" type="button" onclick="confirmDeleteBank()">Да</button></div></div></div>
+
+<section id="statements-import" class="panel"><h2>Импорт выписок</h2><div class="card import-card">
+<h3>Загрузка файла</h3><p class="import-description">Перетащите файл в область ниже или выберите его на компьютере.</p>
+<div id="statementDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл сюда</div><div class="drop-subtitle">или</div>
+<label class="unified-file-button">Выбрать файл<input id="statementFileInput" type="file" hidden></label><div id="statementFileName" class="unified-file-name">Файл не выбран</div></div>
+<button class="primary" type="button" onclick="importStatementFile()">Импортировать</button><div id="statementImportStatus" class="import-status"></div></div></section>
+<section id="statements-export" class="panel"><h2>Экспорт выписок</h2><div class="card"><label class="field"><span>Формат</span><select><option value="format1">Формат 1</option></select></label><button class="action">Экспортировать</button></div></section>
+
+<section id="history-all" class="panel"><h2>Все операции</h2><div class="history" id="allLogs"><div class="log"><span class="muted">—</span><b>Пример</b><span>Здесь будут логи операций</span></div></div></section>
+<section id="history-success" class="panel"><h2>Успешные операции</h2><div class="history" id="successLogs"><div class="log"><span class="muted">—</span><b>—</b><span>Успешных операций пока нет</span></div></div></section>
+<section id="history-failed" class="panel"><h2>Неуспешные операции</h2><div class="history" id="failedLogs"><div class="log"><span class="muted">—</span><b>—</b><span>Неуспешных операций пока нет</span></div></div></section>
+</main></div>
+
+<script>
+const navs=['groups','companies','accounts','banks','statements','history'];
+function section(name,btn){
+ document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');
+ navs.forEach(n=>document.getElementById(n+'Nav').hidden=n!==name);
+ document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+ document.getElementById('welcome').classList.add('active');
+}
+function show(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.getElementById('welcome').classList.remove('active');document.getElementById(id).classList.add('active')}
+function openGroup(groupId){
+ const btn=[...document.querySelectorAll('.nav-btn')].find(x=>x.textContent.trim()==='Компании');
+ section('companies',btn);
+ Promise.all([loadGroups(),loadCompanies(groupId)]).then(()=>{
+  document.getElementById('companyFilter').value=groupId;
+  show('companies-view');
+ });
+}
+function showCompanies(id){Promise.all([loadGroups(),loadCompanies()]).then(()=>show(id))}
+function filterCompanies(){const v=document.getElementById('companyFilter').value;loadCompanies(v||null)}
+function openCompanyAccounts(company){
+ const btn=[...document.querySelectorAll('.nav-btn')].find(x=>x.textContent.trim()==='Счета');
+ section('accounts',btn);show('accounts-view');
+ document.getElementById('accountCompanyFilter').value=company;filterAccounts()
+}
+function filterAccounts(){const v=document.getElementById('accountCompanyFilter').value;document.querySelectorAll('.account').forEach(x=>x.style.display=!v||x.dataset.company===v?'block':'none')}
+function picked(f){if(!f)return;const n=document.getElementById('fileName'),st=document.getElementById('status');if(n)n.textContent=f.name;if(st)st.textContent='Файл выбран. Готов к импорту.'}
+(function(){const drop=document.getElementById('drop'),file=document.getElementById('file');if(!drop||!file)return;file.addEventListener('change',e=>picked(e.target.files[0]));['dragenter','dragover'].forEach(e=>drop.addEventListener(e,x=>{x.preventDefault();drop.classList.add('over')}));['dragleave','drop'].forEach(e=>drop.addEventListener(e,x=>{x.preventDefault();drop.classList.remove('over')}));drop.addEventListener('drop',e=>picked(e.dataTransfer.files[0]));})();
+</script>
+
+<script id="account-dropzone-script">
+(function(){
+  const zone=document.getElementById('accountDropZone');
+  const input=document.getElementById('accountFileInput');
+  const name=document.getElementById('accountFileName');
+  if(!zone||!input)return;
+
+  function setFile(file){
+    if(!file)return;
+    name.textContent=file.name;
+    zone.dataset.fileName=file.name;
+    document.getElementById('accountImportStatus').textContent='Файл выбран. Готов к импорту.';
+  }
+
+  input.addEventListener('change',()=>setFile(input.files[0]));
+  ['dragenter','dragover'].forEach(e=>zone.addEventListener(e,(ev)=>{
+    ev.preventDefault(); ev.stopPropagation(); zone.classList.add('dragover');
+  }));
+  ['dragleave','drop'].forEach(e=>zone.addEventListener(e,(ev)=>{
+    ev.preventDefault(); ev.stopPropagation(); zone.classList.remove('dragover');
+  }));
+  zone.addEventListener('drop',(ev)=>{
+    setFile(ev.dataTransfer.files[0]);
+  });
+})();
+function importAccountFile(){
+  const input=document.getElementById('accountFileInput');
+  const status=document.getElementById('accountImportStatus');
+  if(!input.files.length){
+    status.textContent='Сначала выберите или перетащите файл.';
+    return;
+  }
+  status.textContent='Файл выбран. Готов к импорту.';
+}
+</script>
+
+
+<script id="edit-account-script">
+const accountEditData={
+  'ООО «Компания Альфа»':[
+    {number:'40702810000000000001',bank:'Сбербанк'},
+    {number:'40702810000000000003',bank:'ВТБ'}
+  ],
+  'ИП Иванов Иван Иванович':[
+    {number:'40802810000000000011',bank:'Альфа-Банк'}
+  ],
+  'ООО «Бета»':[
+    {number:'40702810000000000002',bank:'Сбербанк'}
+  ],
+  'ИП Петров Пётр Петрович':[
+    {number:'40802810000000000022',bank:'ВТБ'}
+  ]
+};
+
+function loadAccountsForEdit(){
+  const company=document.getElementById('editAccountCompany').value;
+  const choice=document.getElementById('editAccountChoice');
+  const form=document.getElementById('editAccountForm');
+  const select=document.getElementById('editAccountSelect');
+
+  select.innerHTML='<option value="">Выберите счёт</option>';
+  form.style.display='none';
+
+  if(!company){
+    choice.style.display='none';
+    return;
+  }
+
+  (accountEditData[company]||[]).forEach(account=>{
+    const option=document.createElement('option');
+    option.value=account.number;
+    option.textContent=account.number+' — '+account.bank;
+    select.appendChild(option);
+  });
+
+  choice.style.display='block';
+}
+
+function loadAccountForEdit(){
+  const company=document.getElementById('editAccountCompany').value;
+  const number=document.getElementById('editAccountSelect').value;
+  const form=document.getElementById('editAccountForm');
+
+  if(!number){
+    form.style.display='none';
+    return;
+  }
+
+  const account=(accountEditData[company]||[]).find(a=>a.number===number);
+  if(!account)return;
+
+  document.getElementById('editAccountNumber').value=account.number;
+  document.getElementById('editAccountBank').value=account.bank;
+  form.style.display='block';
+}
+
+function saveAccountChanges(){
+  alert('Изменения счёта сохранены.');
+}
+</script>
+
+
+<style id="delete-account-style">
+.danger{
+  margin-top:8px;padding:12px 20px;border:0;border-radius:9px;
+  background:#e53935;color:#fff;font-family:inherit;font-size:15px;
+  font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.10)
+}
+.danger:hover{background:#d32f2f;box-shadow:0 4px 10px rgba(0,0,0,.14)}
+</style>
+<script id="delete-account-script">
+function loadAccountsForDelete(){
+  const company=document.getElementById('deleteAccountCompany').value;
+  const choice=document.getElementById('deleteAccountChoice');
+  const confirm=document.getElementById('deleteAccountConfirm');
+  const select=document.getElementById('deleteAccountSelect');
+
+  select.innerHTML='<option value="">Выберите счёт</option>';
+  confirm.style.display='none';
+
+  if(!company){
+    choice.style.display='none';
+    return;
+  }
+
+  (accountEditData[company]||[]).forEach(account=>{
+    const option=document.createElement('option');
+    option.value=account.number;
+    option.textContent=account.number+' — '+account.bank;
+    select.appendChild(option);
+  });
+
+  choice.style.display='block';
+}
+
+function showDeleteAccount(){
+  const company=document.getElementById('deleteAccountCompany').value;
+  const number=document.getElementById('deleteAccountSelect').value;
+  const confirm=document.getElementById('deleteAccountConfirm');
+
+  if(!number){
+    confirm.style.display='none';
+    return;
+  }
+
+  const account=(accountEditData[company]||[]).find(a=>a.number===number);
+  if(!account)return;
+
+  document.getElementById('deleteAccountInfo').textContent=
+    'Владелец: '+company+' · Счёт: '+account.number+' · '+account.bank;
+  confirm.style.display='block';
+}
+
+function deleteSelectedAccount(){
+  const company=document.getElementById('deleteAccountCompany').value;
+  const number=document.getElementById('deleteAccountSelect').value;
+  if(!company||!number)return;
+
+  if(confirm('Удалить выбранный счёт?')){
+    accountEditData[company]=accountEditData[company].filter(a=>a.number!==number);
+    loadAccountsForDelete();
+    alert('Счёт удалён.');
+  }
+}
+</script>
+
+
+<script id="banks-api-script">
+let banksCache=[];
+function showBanks(id){loadBanks().then(()=>show(id))}
+async function loadBanks(){
+ const res=await fetch('/api/banks');
+ banksCache=(await res.json())||[];
+ renderBanksView();renderBanksEditSelect();renderBanksDeleteSelect();
+ return banksCache;
+}
+function renderBanksView(){
+ const list=document.getElementById('banksList');
+ list.innerHTML='';
+ banksCache.forEach(b=>{
+  const div=document.createElement('div');
+  div.className='row';
+  div.innerHTML='<b>'+b.name+'</b>'+(b.bik?'<span class="small">БИК: '+b.bik+'</span>':'');
+  list.appendChild(div);
+ });
+}
+function renderBanksEditSelect(){
+ const sel=document.getElementById('editBankSelect');
+ sel.innerHTML='<option value="">Выберите банк</option>'+banksCache.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+ document.getElementById('editBankForm').style.display='none';
+ document.getElementById('editBankError').style.display='none';
+}
+function renderBanksDeleteSelect(){
+ const sel=document.getElementById('deleteBankSelect');
+ sel.innerHTML='<option value="">Выберите существующий банк</option>'+banksCache.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+}
+function loadBankForEdit(){
+ const id=document.getElementById('editBankSelect').value;
+ const form=document.getElementById('editBankForm');
+ document.getElementById('editBankError').style.display='none';
+ if(!id){form.style.display='none';return}
+ const b=banksCache.find(x=>String(x.id)===id);
+ if(!b)return;
+ document.getElementById('editBankName').value=b.name;
+ document.getElementById('editBankBik').value=b.bik||'';
+ form.style.display='block';
+}
+async function createBank(){
+ const err=document.getElementById('bankAddError');
+ err.style.display='none';
+ const body={name:document.getElementById('bankAddName').value.trim(),bik:document.getElementById('bankAddBik').value.trim()||null};
+ const res=await fetch('/api/banks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
+  err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
+  return;
+ }
+ document.getElementById('bankAddName').value='';
+ document.getElementById('bankAddBik').value='';
+ await loadBanks();
+}
+async function saveBankChanges(){
+ const id=document.getElementById('editBankSelect').value, error=document.getElementById('editBankError');
+ error.style.display='none';
+ if(!id){error.textContent='Сначала выберите банк.';error.style.display='block';return}
+ const body={name:document.getElementById('editBankName').value.trim(),bik:document.getElementById('editBankBik').value.trim()||null};
+ const res=await fetch('/api/banks/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
+  error.textContent=data.error||'Ошибка запроса.';error.style.display='block';
+  return;
+ }
+ await loadBanks();
+ error.textContent='Изменения сохранены.';error.style.display='block';
+}
+function openDeleteBankConfirm(){
+ const s=document.getElementById('deleteBankSelect'),id=s.value;
+ if(!id){alert('Сначала выберите банк.');return}
+ const b=banksCache.find(x=>String(x.id)===id);
+ document.getElementById('deleteBankText').textContent='Вы действительно хотите удалить банк «'+(b?b.name:'')+'»?';
+ document.getElementById('deleteBankModal').style.display='flex';
+}
+function closeDeleteBankConfirm(){document.getElementById('deleteBankModal').style.display='none'}
+async function confirmDeleteBank(){
+ const s=document.getElementById('deleteBankSelect'),id=s.value;
+ if(!id)return;
+ const res=await fetch('/api/banks/'+id,{method:'DELETE'});
+ closeDeleteBankConfirm();
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));
+  alert(data.error||'Ошибка удаления.');
+  return;
+ }
+ s.value='';
+ await loadBanks();
+}
+</script>
+
+<script id="unified-import-script">
+function setupDropZone(z,i,n,s){const zone=document.getElementById(z),input=document.getElementById(i),name=document.getElementById(n),status=document.getElementById(s);if(!zone||!input)return;function setFile(f){if(!f)return;name.textContent=f.name;status.textContent='Файл выбран. Готов к импорту.'}input.addEventListener('change',()=>setFile(input.files[0]));['dragenter','dragover'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.add('dragover')}));['dragleave','drop'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.remove('dragover')}));zone.addEventListener('drop',e=>setFile(e.dataTransfer.files[0]))}
+function importAccountFile(){const i=document.getElementById('accountFileInput'),s=document.getElementById('accountImportStatus');s.textContent=i.files.length?'Файл выбран. Готов к импорту.':'Сначала выберите или перетащите файл.'}
+function importStatementFile(){const i=document.getElementById('statementFileInput'),s=document.getElementById('statementImportStatus');s.textContent=i.files.length?'Файл выбран. Готов к импорту.':'Сначала выберите или перетащите файл.'}
+document.addEventListener('DOMContentLoaded',()=>{setupDropZone('accountDropZone','accountFileInput','accountFileName','accountImportStatus');setupDropZone('statementDropZone','statementFileInput','statementFileName','statementImportStatus')});
+</script>
+
+<script id="delete-group-script">function openDeleteGroupConfirm(){const s=document.getElementById('deleteGroupSelect');if(!s.value){alert('Сначала выберите группу.');return}document.getElementById('deleteGroupConfirmInput').value='';document.getElementById('deleteGroupError').style.display='none';document.getElementById('deleteGroupModal').style.display='flex';setTimeout(()=>document.getElementById('deleteGroupConfirmInput').focus(),50)}function closeDeleteGroupConfirm(){document.getElementById('deleteGroupModal').style.display='none'}async function confirmDeleteGroup(){const i=document.getElementById('deleteGroupConfirmInput'),e=document.getElementById('deleteGroupError');if(i.value.trim().toLowerCase()!=='удалить'){e.textContent='Введите слово «удалить» для подтверждения.';e.style.display='block';i.focus();return}const s=document.getElementById('deleteGroupSelect'),id=s.value;const res=await fetch('/api/groups/'+id,{method:'DELETE'});if(!res.ok){const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));e.textContent=data.error||'Ошибка удаления.';e.style.display='block';return}closeDeleteGroupConfirm();s.value='';await loadGroups()}</script>
+
+<script id="groups-api-script">
+let groupsCache=[];
+function showGroups(id){loadGroups().then(()=>show(id))}
+async function loadGroups(){
+ const res=await fetch('/api/groups');
+ groupsCache=(await res.json())||[];
+ renderGroupsView();renderGroupsEditSelect();renderGroupsDeleteSelect();renderGroupSelectsForCompanies();
+ return groupsCache;
+}
+function renderGroupsView(){
+ const list=document.getElementById('groupsList');
+ list.innerHTML='';
+ groupsCache.forEach(g=>{
+  const btn=document.createElement('button');
+  btn.className='row clickable';
+  btn.innerHTML=g.name+' <b>→</b>';
+  btn.onclick=()=>openGroup(g.id);
+  list.appendChild(btn);
+ });
+}
+function renderGroupsEditSelect(){
+ const sel=document.getElementById('groupEditSelect');
+ sel.innerHTML='<option value="">Выберите группу</option>'+groupsCache.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+ document.getElementById('groupEditName').value='';
+ document.getElementById('groupEditError').style.display='none';
+}
+function renderGroupsDeleteSelect(){
+ const sel=document.getElementById('deleteGroupSelect');
+ sel.innerHTML='<option value="">Выберите группу</option>'+groupsCache.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+}
+function loadGroupForEdit(){
+ const id=document.getElementById('groupEditSelect').value;
+ const g=groupsCache.find(x=>String(x.id)===id);
+ document.getElementById('groupEditName').value=g?g.name:'';
+ document.getElementById('groupEditError').style.display='none';
+}
+async function createGroup(){
+ const input=document.getElementById('groupAddName'),err=document.getElementById('groupAddError');
+ err.style.display='none';
+ const res=await fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value.trim()})});
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
+  err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
+  return;
+ }
+ input.value='';
+ await loadGroups();
+}
+async function saveGroupEdit(){
+ const id=document.getElementById('groupEditSelect').value,err=document.getElementById('groupEditError');
+ err.style.display='none';
+ if(!id){err.textContent='Сначала выберите группу.';err.style.display='block';return}
+ const name=document.getElementById('groupEditName').value.trim();
+ const res=await fetch('/api/groups/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
+  err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
+  return;
+ }
+ await loadGroups();
+ err.textContent='Изменения сохранены.';err.style.display='block';
+}
+</script>
+
+<script id="companies-api-script">
+let companiesCache=[];
+function displayCompanyName(c){
+ return c.is_individual?'ИП '+[c.last_name,c.first_name,c.middle_name].filter(Boolean).join(' '):c.company_name;
+}
+function renderGroupSelectsForCompanies(){
+ const options=groupsCache.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+ const filter=document.getElementById('companyFilter');
+ if(!filter)return;
+ const cur=filter.value;
+ filter.innerHTML='<option value="">Все группы</option>'+options;
+ filter.value=cur;
+ document.getElementById('companyGroup').innerHTML='<option value="">Выберите группу</option>'+options;
+ document.getElementById('editCompanyGroup').innerHTML='<option value="">Выберите группу</option>'+options;
+}
+async function loadCompanies(groupId){
+ const url='/api/companies'+(groupId?('?group_id='+groupId):'');
+ const res=await fetch(url);
+ companiesCache=(await res.json())||[];
+ renderCompaniesView();renderCompaniesEditSelect();renderCompaniesDeleteSelect();
+ return companiesCache;
+}
+function renderCompaniesView(){
+ const list=document.getElementById('companyList');
+ list.innerHTML='';
+ companiesCache.forEach(c=>{
+  const div=document.createElement('div');
+  div.className='row company clickable';
+  div.innerHTML='<b>'+displayCompanyName(c)+'</b><span class="small">'+(c.is_individual?'ИП':'ООО')+' · '+c.group_name+' → Счета</span>';
+  div.onclick=()=>openCompanyAccounts(displayCompanyName(c));
+  list.appendChild(div);
+ });
+}
+function renderCompaniesEditSelect(){
+ const sel=document.getElementById('editCompanySelect');
+ sel.innerHTML='<option value="">Выберите компанию</option>'+companiesCache.map(c=>`<option value="${c.id}">${displayCompanyName(c)}</option>`).join('');
+ document.getElementById('editCompanyForm').style.display='none';
+ document.getElementById('editCompanyError').style.display='none';
+}
+function renderCompaniesDeleteSelect(){
+ const sel=document.getElementById('deleteCompanySelect');
+ sel.innerHTML='<option value="">Выберите компанию</option>'+companiesCache.map(c=>`<option value="${c.id}">${displayCompanyName(c)}</option>`).join('');
+}
+function loadCompanyForEdit(){
+ const id=document.getElementById('editCompanySelect').value, form=document.getElementById('editCompanyForm'), err=document.getElementById('editCompanyError');
+ err.style.display='none';
+ if(!id){form.style.display='none';return}
+ const c=companiesCache.find(x=>String(x.id)===id);
+ if(!c)return;
+ document.getElementById('editLastName').value=c.last_name||'';
+ document.getElementById('editFirstName').value=c.first_name||'';
+ document.getElementById('editMiddleName').value=c.middle_name||'';
+ document.getElementById('editCompanyName').value=c.company_name||'';
+ document.getElementById('editCompanyGroup').value=c.group_id;
+ form.style.display='block';
+}
+async function createCompany(){
+ const err=document.getElementById('companyFormError');
+ err.style.display='none';
+ const groupId=document.getElementById('companyGroup').value;
+ const body={
+  group_id:groupId?parseInt(groupId,10):0,
+  last_name:document.getElementById('companyLastName').value.trim(),
+  first_name:document.getElementById('companyFirstName').value.trim(),
+  middle_name:document.getElementById('companyMiddleName').value.trim(),
+  company_name:document.getElementById('companyName').value.trim(),
+ };
+ const res=await fetch('/api/companies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
+  err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
+  return;
+ }
+ document.getElementById('companyLastName').value='';
+ document.getElementById('companyFirstName').value='';
+ document.getElementById('companyMiddleName').value='';
+ document.getElementById('companyName').value='';
+ document.getElementById('companyGroup').value='';
+ await loadCompanies();
+}
+async function saveCompanyChanges(){
+ const id=document.getElementById('editCompanySelect').value, err=document.getElementById('editCompanyError');
+ err.style.display='none';
+ if(!id){err.textContent='Сначала выберите компанию.';err.style.display='block';return}
+ const groupId=document.getElementById('editCompanyGroup').value;
+ const body={
+  group_id:groupId?parseInt(groupId,10):0,
+  last_name:document.getElementById('editLastName').value.trim(),
+  first_name:document.getElementById('editFirstName').value.trim(),
+  middle_name:document.getElementById('editMiddleName').value.trim(),
+  company_name:document.getElementById('editCompanyName').value.trim(),
+ };
+ const res=await fetch('/api/companies/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
+  err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
+  return;
+ }
+ await loadCompanies();
+ err.textContent='Изменения сохранены.';err.style.display='block';
+}
+function openDeleteCompanyConfirm(){
+ const s=document.getElementById('deleteCompanySelect'),id=s.value;
+ if(!id){alert('Сначала выберите компанию.');return}
+ const c=companiesCache.find(x=>String(x.id)===id);
+ document.getElementById('deleteCompanyText').textContent='Вы действительно хотите удалить компанию «'+(c?displayCompanyName(c):'')+'»?';
+ document.getElementById('deleteCompanyModal').style.display='flex';
+}
+function closeDeleteCompanyConfirm(){document.getElementById('deleteCompanyModal').style.display='none'}
+async function confirmDeleteCompany(){
+ const s=document.getElementById('deleteCompanySelect'),id=s.value;
+ if(!id)return;
+ const res=await fetch('/api/companies/'+id,{method:'DELETE'});
+ closeDeleteCompanyConfirm();
+ if(!res.ok){
+  const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));
+  alert(data.error||'Ошибка удаления.');
+  return;
+ }
+ s.value='';
+ await loadCompanies();
+}
+</script>
+</body></html>
