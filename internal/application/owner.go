@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"exelpa-v2/internal/models"
+	"exelpa-v2/internal/ownername"
 )
 
 // сервис владельцев
@@ -42,9 +43,9 @@ func (s *OwnerService) Create(ctx context.Context, firstName, lastName string, m
 	}
 
 	owner := &models.Owner{
-		FirstName:     firstName,
-		LastName:      lastName,
-		MiddleName:    normalizeOptional(middleName),
+		FirstName:     ownername.TitleCase(firstName),
+		LastName:      ownername.TitleCase(lastName),
+		MiddleName:    normalizeOptionalTitleCase(middleName),
 		CompanyName:   normalizeOptional(companyName),
 		ClientGroupID: clientGroupID,
 		IsIndividual:  firstName != "" && lastName != "",
@@ -60,13 +61,13 @@ func (s *OwnerService) Update(ctx context.Context, id int, firstName, lastName, 
 	}
 
 	if firstName != nil {
-		current.FirstName = strings.TrimSpace(*firstName)
+		current.FirstName = ownername.TitleCase(*firstName)
 	}
 	if lastName != nil {
-		current.LastName = strings.TrimSpace(*lastName)
+		current.LastName = ownername.TitleCase(*lastName)
 	}
 	if middleName != nil {
-		current.MiddleName = normalizeOptional(middleName)
+		current.MiddleName = normalizeOptionalTitleCase(middleName)
 	}
 	if companyName != nil {
 		current.CompanyName = normalizeOptional(companyName)
@@ -135,4 +136,18 @@ func normalizeOptional(s *string) *string {
 		return nil
 	}
 	return &trimmed
+}
+
+// normalizeOptionalTitleCase - как normalizeOptional, но дополнительно
+// приводит значение к обычному регистру (см. ownername.TitleCase) -
+// используется для отчества, часто приходящего из импорта сплошным капсом
+func normalizeOptionalTitleCase(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	titled := ownername.TitleCase(*s)
+	if titled == "" {
+		return nil
+	}
+	return &titled
 }

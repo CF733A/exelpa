@@ -6,6 +6,9 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 
+RUN mkdir -p /out
+
+# goose не зависит от вашего кода — ставим ДО COPY . .
 RUN CGO_ENABLED=0 go install github.com/pressly/goose/v3/cmd/goose@v3.27.3 \
     && cp "$(go env GOPATH)/bin/goose" /out/goose
 

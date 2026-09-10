@@ -127,8 +127,11 @@ func TestScanAndRunFile_DistinctNewOwnersGetDistinctGroups(t *testing.T) {
 	})
 
 	runner := &integrationTxRunner{
-		owners:   &integrationOwners{},
-		banks:    &integrationBanks{},
+		owners: &integrationOwners{},
+		// банк должен существовать заранее: resolveBank больше не создаёт
+		// банк автоматически (см. capability owner-import, требование
+		// "Канонизация и дедуп банка")
+		banks:    &integrationBanks{banks: []models.Bank{{ID: 1, Name: "Сбербанк"}}, nextID: 1},
 		accounts: &integrationAccounts{},
 	}
 	svc := NewService(runner)

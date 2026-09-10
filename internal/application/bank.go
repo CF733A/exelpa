@@ -62,6 +62,10 @@ func (s *BankService) List(ctx context.Context) ([]models.Bank, error) {
 	return s.repo.List(ctx)
 }
 
+func (s *BankService) GetByID(ctx context.Context, id int) (*models.Bank, error) {
+	return s.repo.GetByID(ctx, id)
+}
+
 // поиск по имени
 func (s *BankService) FindByName(ctx context.Context, canonicalName string) (*models.Bank, error) {
 	return s.repo.FindByName(ctx, canonicalName)

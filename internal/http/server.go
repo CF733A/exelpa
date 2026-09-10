@@ -13,10 +13,7 @@ import (
 	"exelpa-v2/internal/run"
 )
 
-const (
-	staticDir       = "internal/http/static"
-	shutdownTimeout = 8 * time.Second
-)
+const shutdownTimeout = 8 * time.Second
 
 // Server оборачивает http.Server с graceful shutdown
 type Server struct {

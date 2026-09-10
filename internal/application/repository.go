@@ -49,8 +49,19 @@ type AccountRepository interface {
 	Create(ctx context.Context, account *models.Account) (int, error)
 	Update(ctx context.Context, update AccountUpdate) error
 	List(ctx context.Context) ([]AccountListItem, error)
+	// ListPage возвращает страницу счетов, отфильтрованных по owner_id/bank_id
+	// (nil - без фильтра, оба условия комбинируются через AND), а также общее
+	// число счетов, подходящих под фильтр (без учёта limit/offset).
+	// limit <= 0 означает "без ограничения" (используется для List).
+	ListPage(ctx context.Context, filter AccountFilter, limit, offset int) (items []AccountListItem, total int, err error)
 	GetByNumber(ctx context.Context, number string) (*models.Account, error)
 	Delete(ctx context.Context, id int) error
+}
+
+// фильтр списка счетов
+type AccountFilter struct {
+	OwnerID *int
+	BankID  *int
 }
 
 // хранилище операций по обычным счетам
@@ -66,6 +77,15 @@ type TransactionRepository interface {
 	// SumByAccountAndDateRange возвращает суммарные Debit/Credit по всей
 	// выборке операций счёта за период [from, to] (включительно), без LIMIT
 	SumByAccountAndDateRange(ctx context.Context, accountID int, from, to time.Time) (debitSum, creditSum int64, err error)
+
+	// ListByFilter возвращает страницу операций всех счетов, подходящих под
+	// StatementFilter (группа, опционально компания/счёт), за период
+	// [From, To] (включительно), а также общее число подходящих записей
+	ListByFilter(ctx context.Context, filter StatementFilter, limit, offset int) (rows []models.Transaction, total int, err error)
+
+	// SumByFilter возвращает суммарные Debit/Credit по всей выборке операций,
+	// подходящих под StatementFilter, без LIMIT
+	SumByFilter(ctx context.Context, filter StatementFilter) (debitSum, creditSum int64, err error)
 }
 
 // хранилище операций по транзитным счетам
@@ -82,6 +102,25 @@ type TransitTransactionRepository interface {
 	// (RurDebitAmount/RurCreditAmount) по всей выборке операций счёта за
 	// период [from, to] (включительно), без LIMIT
 	SumByAccountAndDateRange(ctx context.Context, accountID int, from, to time.Time) (debitSum, creditSum int64, err error)
+
+	// ListByFilter возвращает страницу операций всех счетов, подходящих под
+	// StatementFilter (группа, опционально компания/счёт), за период
+	// [From, To] (включительно), а также общее число подходящих записей
+	ListByFilter(ctx context.Context, filter StatementFilter, limit, offset int) (rows []models.TransitTransaction, total int, err error)
+
+	// SumByFilter возвращает суммарные Debit/Credit (в валюте операции) и
+	// рублёвый эквивалент RurDebitAmount/RurCreditAmount по всей выборке
+	// операций, подходящих под StatementFilter, без LIMIT
+	SumByFilter(ctx context.Context, filter StatementFilter) (debitSum, creditSum, rurDebitSum, rurCreditSum int64, err error)
+}
+
+// фильтр выборки выписки по группе/компании/счёту и периоду
+type StatementFilter struct {
+	GroupID   int
+	CompanyID *int
+	AccountID *int
+	From      time.Time
+	To        time.Time
 }
 
 // изменения счёта

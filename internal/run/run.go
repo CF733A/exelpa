@@ -26,7 +26,9 @@ type App struct {
 	Accounts        *application.AccountService
 	ClientGroups    *application.ClientGroupService
 	Import          *importer.Service
+	AccountImport   *importer.AccountImportEngine
 	TransactionView *application.TransactionViewService
+	Statements      *application.StatementService
 
 	Statement      *statement.Service
 	StatementFiles *statement.Manager
@@ -63,6 +65,7 @@ func New(ctx context.Context) (*App, func(), error) {
 	)
 	transactions := application.NewTransactionService(transactionRepo, transitTransactionRepo)
 	transactionView := application.NewTransactionViewService(transactionRepo, transitTransactionRepo)
+	statements := application.NewStatementService(transactionRepo, transitTransactionRepo)
 
 	if err := bankalias.Seed(ctx, banks); err != nil {
 		return nil, nil, fmt.Errorf("seed bank catalog: %w", err)
@@ -74,10 +77,12 @@ func New(ctx context.Context) (*App, func(), error) {
 		Accounts:        accounts,
 		ClientGroups:    groups,
 		TransactionView: transactionView,
+		Statements:      statements,
 		ServerAddr:      ":" + cfg.ServerPort,
 	}
 
 	app.Import = importer.NewService(&importTxRunner{pool: pool})
+	app.AccountImport = importer.NewAccountImportEngine(owners, banks, groups, accounts)
 
 	app.Statement = statement.NewService(statement.Deps{
 		Owners:   owners,

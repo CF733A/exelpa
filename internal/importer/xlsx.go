@@ -2,7 +2,9 @@
 package importer
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -17,7 +19,7 @@ type RawRow struct {
 	Accounts    string
 }
 
-// чтение файла
+// чтение файла с диска по пути
 func ParseFile(path string) ([]RawRow, error) {
 	f, err := excelize.OpenFile(path)
 	if err != nil {
@@ -25,9 +27,36 @@ func ParseFile(path string) ([]RawRow, error) {
 	}
 	defer f.Close()
 
+	rows, err := parseWorkbook(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return rows, nil
+}
+
+// ParseReader читает xlsx из произвольного источника (например, тела
+// multipart-загрузки), не требуя пути на диске
+func ParseReader(r io.Reader) ([]RawRow, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("read upload: %w", err)
+	}
+
+	f, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("open upload: %w", err)
+	}
+	defer f.Close()
+
+	return parseWorkbook(f)
+}
+
+// parseWorkbook извлекает строки данных (со 2-й строки, 1-я - заголовок) из
+// первого листа уже открытой книги
+func parseWorkbook(f *excelize.File) ([]RawRow, error) {
 	sheets := f.GetSheetList()
 	if len(sheets) == 0 {
-		return nil, fmt.Errorf("%s: no sheets found", path)
+		return nil, fmt.Errorf("no sheets found")
 	}
 
 	rows, err := f.GetRows(sheets[0], excelize.Options{RawCellValue: true})

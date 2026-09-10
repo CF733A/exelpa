@@ -46,6 +46,42 @@ func (r *fakeTransactionRepository) SumByAccountAndDateRange(_ context.Context, 
 	return debitSum, creditSum, nil
 }
 
+func (r *fakeTransactionRepository) ListByFilter(_ context.Context, filter StatementFilter, limit, offset int) ([]models.Transaction, int, error) {
+	matched := filterTransactionsByStatementFilter(r.rows, filter)
+	total := len(matched)
+	if offset >= total {
+		return nil, total, nil
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	return matched[offset:end], total, nil
+}
+
+func (r *fakeTransactionRepository) SumByFilter(_ context.Context, filter StatementFilter) (int64, int64, error) {
+	var debitSum, creditSum int64
+	for _, tx := range filterTransactionsByStatementFilter(r.rows, filter) {
+		debitSum += tx.DebitAmount
+		creditSum += tx.CreditAmount
+	}
+	return debitSum, creditSum, nil
+}
+
+func filterTransactionsByStatementFilter(rows []models.Transaction, filter StatementFilter) []models.Transaction {
+	var out []models.Transaction
+	for _, tx := range rows {
+		if filter.AccountID != nil && tx.AccountID != *filter.AccountID {
+			continue
+		}
+		if tx.Date.Before(filter.From) || tx.Date.After(filter.To) {
+			continue
+		}
+		out = append(out, tx)
+	}
+	return out
+}
+
 func filterTransactions(rows []models.Transaction, accountID int, from, to time.Time) []models.Transaction {
 	var out []models.Transaction
 	for _, tx := range rows {
@@ -90,6 +126,43 @@ func (r *fakeTransitTransactionRepository) SumByAccountAndDateRange(_ context.Co
 		creditSum += tx.RurCreditAmount
 	}
 	return debitSum, creditSum, nil
+}
+
+func (r *fakeTransitTransactionRepository) ListByFilter(_ context.Context, filter StatementFilter, limit, offset int) ([]models.TransitTransaction, int, error) {
+	matched := filterTransitTransactionsByStatementFilter(r.rows, filter)
+	total := len(matched)
+	if offset >= total {
+		return nil, total, nil
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	return matched[offset:end], total, nil
+}
+
+func (r *fakeTransitTransactionRepository) SumByFilter(_ context.Context, filter StatementFilter) (debitSum, creditSum, rurDebitSum, rurCreditSum int64, err error) {
+	for _, tx := range filterTransitTransactionsByStatementFilter(r.rows, filter) {
+		debitSum += tx.DebitAmount
+		creditSum += tx.CreditAmount
+		rurDebitSum += tx.RurDebitAmount
+		rurCreditSum += tx.RurCreditAmount
+	}
+	return debitSum, creditSum, rurDebitSum, rurCreditSum, nil
+}
+
+func filterTransitTransactionsByStatementFilter(rows []models.TransitTransaction, filter StatementFilter) []models.TransitTransaction {
+	var out []models.TransitTransaction
+	for _, tx := range rows {
+		if filter.AccountID != nil && tx.AccountID != *filter.AccountID {
+			continue
+		}
+		if tx.Date.Before(filter.From) || tx.Date.After(filter.To) {
+			continue
+		}
+		out = append(out, tx)
+	}
+	return out
 }
 
 func filterTransitTransactions(rows []models.TransitTransaction, accountID int, from, to time.Time) []models.TransitTransaction {

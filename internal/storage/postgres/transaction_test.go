@@ -2,9 +2,11 @@ package postgres
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
+	"exelpa-v2/internal/application"
 	"exelpa-v2/internal/models"
 )
 
@@ -137,5 +139,110 @@ func TestTransactionRepository_SingleDayRange(t *testing.T) {
 	}
 	if rows[0].IdentityHash != "on-day" {
 		t.Errorf("hash = %q, want %q", rows[0].IdentityHash, "on-day")
+	}
+}
+
+func TestTransactionRepository_ListAndSumByFilter(t *testing.T) {
+	tx := openTestTx(t)
+	ctx := context.Background()
+
+	group := createTestGroup(t, tx)
+	otherGroup := createTestGroup(t, tx)
+	bank := createTestBank(t, tx)
+
+	owner1 := createTestOwnerInGroup(t, tx, group)
+	owner2 := createTestOwnerInGroup(t, tx, group)
+	otherGroupOwner := createTestOwnerInGroup(t, tx, otherGroup)
+
+	account1 := createTestAccountForOwner(t, tx, owner1, bank, false, "90100000000000000001")
+	account2 := createTestAccountForOwner(t, tx, owner2, bank, false, "90100000000000000002")
+	otherGroupAccount := createTestAccountForOwner(t, tx, otherGroupOwner, bank, false, "90100000000000000003")
+
+	repo := NewTransactionRepository(tx)
+	day := func(d int) time.Time { return time.Date(2026, 2, d, 0, 0, 0, 0, time.UTC) }
+
+	mustInsertTransaction(t, repo, account1, "filter-1", day(1), 100, 0)
+	mustInsertTransaction(t, repo, account2, "filter-2", day(2), 0, 50)
+	mustInsertTransaction(t, repo, otherGroupAccount, "filter-3", day(3), 999, 0)
+
+	from, to := day(1), day(31)
+
+	// фильтр только по группе - видит операции обоих владельцев группы, но не чужой группы
+	rows, total, err := repo.ListByFilter(ctx, application.StatementFilter{GroupID: group, From: from, To: to}, 20, 0)
+	if err != nil {
+		t.Fatalf("list by group: %v", err)
+	}
+	if total != 2 || len(rows) != 2 {
+		t.Fatalf("group filter: total=%d len(rows)=%d, want 2/2", total, len(rows))
+	}
+	debitSum, creditSum, err := repo.SumByFilter(ctx, application.StatementFilter{GroupID: group, From: from, To: to})
+	if err != nil {
+		t.Fatalf("sum by group: %v", err)
+	}
+	if debitSum != 100 || creditSum != 50 {
+		t.Fatalf("group sum = %d/%d, want 100/50", debitSum, creditSum)
+	}
+
+	// сужение компанией
+	rows, total, err = repo.ListByFilter(ctx, application.StatementFilter{GroupID: group, CompanyID: &owner1, From: from, To: to}, 20, 0)
+	if err != nil {
+		t.Fatalf("list by company: %v", err)
+	}
+	if total != 1 || len(rows) != 1 || rows[0].IdentityHash != "filter-1" {
+		t.Fatalf("company filter: total=%d rows=%+v, want single filter-1", total, rows)
+	}
+
+	// сужение счётом
+	rows, total, err = repo.ListByFilter(ctx, application.StatementFilter{GroupID: group, AccountID: &account2, From: from, To: to}, 20, 0)
+	if err != nil {
+		t.Fatalf("list by account: %v", err)
+	}
+	if total != 1 || len(rows) != 1 || rows[0].IdentityHash != "filter-2" {
+		t.Fatalf("account filter: total=%d rows=%+v, want single filter-2", total, rows)
+	}
+
+	// account_id, не принадлежащий группе/компании - пустой результат
+	rows, total, err = repo.ListByFilter(ctx, application.StatementFilter{GroupID: group, AccountID: &otherGroupAccount, From: from, To: to}, 20, 0)
+	if err != nil {
+		t.Fatalf("list by foreign account: %v", err)
+	}
+	if total != 0 || len(rows) != 0 {
+		t.Fatalf("foreign account filter: total=%d len(rows)=%d, want 0/0", total, len(rows))
+	}
+}
+
+func TestTransactionRepository_SumByFilter_AcrossPages(t *testing.T) {
+	tx := openTestTx(t)
+	ctx := context.Background()
+
+	group := createTestGroup(t, tx)
+	owner := createTestOwnerInGroup(t, tx, group)
+	bank := createTestBank(t, tx)
+	account := createTestAccountForOwner(t, tx, owner, bank, false, "90100000000000000010")
+
+	repo := NewTransactionRepository(tx)
+	day := func(d int) time.Time { return time.Date(2026, 3, d, 0, 0, 0, 0, time.UTC) }
+
+	for i := 1; i <= 25; i++ {
+		mustInsertTransaction(t, repo, account, "page-sum-"+strconv.Itoa(i), day(i), int64(i), 0)
+	}
+
+	filter := application.StatementFilter{GroupID: group, From: day(1), To: day(25)}
+
+	_, total, err := repo.ListByFilter(ctx, filter, 20, 0)
+	if err != nil {
+		t.Fatalf("list page 1: %v", err)
+	}
+	if total != 25 {
+		t.Fatalf("total = %d, want 25", total)
+	}
+
+	debitSum, _, err := repo.SumByFilter(ctx, filter)
+	if err != nil {
+		t.Fatalf("sum: %v", err)
+	}
+	want := int64(25 * 26 / 2) // сумма 1..25
+	if debitSum != want {
+		t.Fatalf("debitSum = %d, want %d (sum across all pages, not just page 1)", debitSum, want)
 	}
 }

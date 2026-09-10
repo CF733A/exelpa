@@ -8,5 +8,5 @@ import (
 
 // handleIndex отдаёт встроенную в бинарник страницу веб-интерфейса
 func handleIndex(w http.ResponseWriter, r *http.Request) {
-	http.ServeFileFS(w, r, web.IndexHTML, "static/exelpa.html")
+	http.ServeFileFS(w, r, web.StaticFiles, "static/index.html")
 }

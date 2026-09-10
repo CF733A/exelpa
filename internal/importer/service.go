@@ -206,7 +206,11 @@ func resolveOwner(ctx context.Context, owners OwnerUsecase, row *parsedRow, reso
 	return id, true, nil
 }
 
-// поиск/создание банка
+// поиск банка; автосоздание не выполняется - незнакомое название банка SHALL
+// быть ошибкой строки (см. openspec capability owner-import, требование
+// "Канонизация и дедуп банка": интерактивное разрешение нового банка в TUI не
+// реализуется, строка с неизвестным банком становится обычной построчной
+// ошибкой)
 func resolveBank(ctx context.Context, banks BankUsecase, rawName string) (int, error) {
 	canonical := bankalias.Normalize(rawName)
 
@@ -218,5 +222,5 @@ func resolveBank(ctx context.Context, banks BankUsecase, rawName string) (int, e
 		return 0, err
 	}
 
-	return banks.Create(ctx, canonical, nil)
+	return 0, fmt.Errorf("%w: банк %q не найден", application.ErrNotFound, canonical)
 }

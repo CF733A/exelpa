@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed static/exelpa.html
-var IndexHTML embed.FS
+//go:embed static/index.html static/style.css static/main.js
+var StaticFiles embed.FS

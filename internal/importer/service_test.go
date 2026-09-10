@@ -2,6 +2,7 @@ package importer
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"exelpa-v2/internal/application"
@@ -164,6 +165,89 @@ func TestResolveOwner_MultipleRowsOfSameNewOwnerShareResolvedGroup(t *testing.T)
 	if owners.owners[0].ClientGroupID != 9 {
 		t.Fatalf("expected client group 9, got %d", owners.owners[0].ClientGroupID)
 	}
+}
+
+// фейковый BankUsecase, отслеживающий, был ли вызван Create (для проверки,
+// что resolveBank больше не создаёт банк автоматически)
+type fakeBankUsecase struct {
+	banks        []models.Bank
+	nextID       int
+	createCalled bool
+}
+
+func (f *fakeBankUsecase) FindByName(_ context.Context, canonicalName string) (*models.Bank, error) {
+	for i := range f.banks {
+		if f.banks[i].Name == canonicalName {
+			return &f.banks[i], nil
+		}
+	}
+	return nil, application.ErrNotFound
+}
+
+func (f *fakeBankUsecase) Create(_ context.Context, name string, bik *string) (int, error) {
+	f.createCalled = true
+	f.nextID++
+	f.banks = append(f.banks, models.Bank{ID: f.nextID, Name: name, Bik: bik})
+	return f.nextID, nil
+}
+
+func TestResolveBank_KnownBankIsReused(t *testing.T) {
+	banks := &fakeBankUsecase{banks: []models.Bank{{ID: 1, Name: "Сбербанк"}}, nextID: 1}
+
+	id, err := resolveBank(context.Background(), banks, "сбер")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if id != 1 {
+		t.Fatalf("id = %d, want 1 (existing bank)", id)
+	}
+	if banks.createCalled {
+		t.Fatalf("Create must not be called when the bank already exists")
+	}
+}
+
+func TestResolveBank_UnknownBankIsErrorNotAutoCreated(t *testing.T) {
+	banks := &fakeBankUsecase{}
+
+	_, err := resolveBank(context.Background(), banks, "Неизвестный Банк")
+	if err == nil {
+		t.Fatal("expected error for unknown bank, got nil")
+	}
+	if !errors.Is(err, application.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+	if banks.createCalled {
+		t.Fatalf("resolveBank must not auto-create an unknown bank")
+	}
+	if len(banks.banks) != 0 {
+		t.Fatalf("expected no bank to be created, got %+v", banks.banks)
+	}
+}
+
+func TestResolveRow_UnknownBankBecomesRowErrorWithoutSideEffects(t *testing.T) {
+	owners := &fakeOwnerUsecase{}
+	banks := &fakeBankUsecase{}
+	accounts := &integrationAccounts{}
+	row := &parsedRow{Row: 5, LastName: "Ivanov", FirstName: "Ivan", BankName: "Неизвестный Банк", Accounts: []string{"1"}}
+	resolved := map[OwnerKey]int{ownerKeyOf(row): 1}
+
+	rowErr := resolveRow(context.Background(), &Deps{Owners: owners, Banks: banks, Accounts: accounts}, row, resolved)
+	if rowErr == nil {
+		t.Fatal("expected a row error for an unknown bank")
+	}
+	if rowErr.Column != colBank {
+		t.Fatalf("Column = %d, want %d (colBank)", rowErr.Column, colBank)
+	}
+	if banks.createCalled {
+		t.Fatalf("resolveRow must not auto-create an unknown bank")
+	}
+	if len(accounts.accounts) != 0 {
+		t.Fatalf("expected no account to be created for an errored row, got %+v", accounts.accounts)
+	}
+	// владелец мог быть создан до обнаружения ошибки банка (порядок резолвинга:
+	// сначала владелец, потом банк) - это ожидаемо согласно "Построчная
+	// атомарность обработки" на уровне транзакции вызывающего кода, а не
+	// самого resolveRow
 }
 
 func TestOwnerKeyOf_CaseInsensitive(t *testing.T) {

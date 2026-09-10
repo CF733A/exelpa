@@ -53,18 +53,54 @@ func (r *AccountRepository) Update(ctx context.Context, update application.Accou
 }
 
 func (r *AccountRepository) List(ctx context.Context) ([]application.AccountListItem, error) {
-	const query = `
+	items, _, err := r.ListPage(ctx, application.AccountFilter{}, 0, 0)
+	return items, err
+}
+
+func (r *AccountRepository) ListPage(ctx context.Context, filter application.AccountFilter, limit, offset int) ([]application.AccountListItem, int, error) {
+	var (
+		conditions []string
+		args       []any
+	)
+	if filter.OwnerID != nil {
+		args = append(args, *filter.OwnerID)
+		conditions = append(conditions, fmt.Sprintf("a.owner_id = $%d", len(args)))
+	}
+	if filter.BankID != nil {
+		args = append(args, *filter.BankID)
+		conditions = append(conditions, fmt.Sprintf("a.bank_id = $%d", len(args)))
+	}
+
+	where := ""
+	if len(conditions) > 0 {
+		where = "WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM accounts a %s`, where)
+	var total int
+	if err := r.pool.QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count accounts: %w", err)
+	}
+
+	query := fmt.Sprintf(`
 		SELECT a.id, a.number, a.owner_id, a.bank_id, a.is_transit,
 		       o.first_name, o.last_name, o.middle_name, o.company_name,
 		       b.name
 		FROM accounts a
 		JOIN owners o ON o.id = a.owner_id
 		JOIN banks b ON b.id = a.bank_id
-		ORDER BY a.id`
+		%s
+		ORDER BY a.id`, where)
+	if limit > 0 {
+		args = append(args, limit)
+		query += fmt.Sprintf(" LIMIT $%d", len(args))
+		args = append(args, offset)
+		query += fmt.Sprintf(" OFFSET $%d", len(args))
+	}
 
-	rows, err := r.pool.Query(ctx, query)
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("list accounts: %w", err)
+		return nil, 0, fmt.Errorf("list accounts: %w", err)
 	}
 	defer rows.Close()
 
@@ -83,23 +119,27 @@ func (r *AccountRepository) List(ctx context.Context) ([]application.AccountList
 			&firstName, &lastName, &middleName, &companyName,
 			&bankName,
 		); err != nil {
-			return nil, fmt.Errorf("scan account: %w", err)
+			return nil, 0, fmt.Errorf("scan account: %w", err)
 		}
 		item.OwnerName = formatOwnerName(firstName, lastName, middleName, companyName)
 		item.BankName = bankName
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list accounts: %w", err)
+		return nil, 0, fmt.Errorf("list accounts: %w", err)
 	}
-	return items, nil
+	return items, total, nil
 }
 
 func (r *AccountRepository) Delete(ctx context.Context, id int) error {
 	const query = `DELETE FROM accounts WHERE id = $1`
 
-	if _, err := r.pool.Exec(ctx, query, id); err != nil {
+	tag, err := r.pool.Exec(ctx, query, id)
+	if err != nil {
 		return fmt.Errorf("delete account: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("%w: account %d", application.ErrNotFound, id)
 	}
 	return nil
 }

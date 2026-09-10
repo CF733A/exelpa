@@ -76,3 +76,45 @@ func TestMatch_EmptyRawNeverMatches(t *testing.T) {
 		t.Fatal("expected empty raw value to never match")
 	}
 }
+
+func TestTitleCase_AllCaps(t *testing.T) {
+	if got := TitleCase("ЛОГВИНЕНКО"); got != "Логвиненко" {
+		t.Fatalf("TitleCase(all caps) = %q, want %q", got, "Логвиненко")
+	}
+}
+
+func TestTitleCase_FullName(t *testing.T) {
+	if got := TitleCase("ЛОГВИНЕНКО АРТЕМ АЛЕКСАНДРОВИЧ"); got != "Логвиненко Артем Александрович" {
+		t.Fatalf("TitleCase(full name) = %q, want %q", got, "Логвиненко Артем Александрович")
+	}
+}
+
+func TestTitleCase_HyphenatedSurname(t *testing.T) {
+	if got := TitleCase("ПЕТРОВ-ВОДКИН"); got != "Петров-Водкин" {
+		t.Fatalf("TitleCase(hyphenated) = %q, want %q", got, "Петров-Водкин")
+	}
+}
+
+func TestTitleCase_AlreadyProperCase(t *testing.T) {
+	if got := TitleCase("Иванов Иван"); got != "Иванов Иван" {
+		t.Fatalf("TitleCase(already proper) = %q, want unchanged %q", got, "Иванов Иван")
+	}
+}
+
+func TestTitleCase_MixedCaseNormalized(t *testing.T) {
+	if got := TitleCase("иВАНов"); got != "Иванов" {
+		t.Fatalf("TitleCase(mixed case) = %q, want %q", got, "Иванов")
+	}
+}
+
+func TestTitleCase_CollapsesExtraWhitespace(t *testing.T) {
+	if got := TitleCase("  ЛОГВИНЕНКО   АРТЕМ  "); got != "Логвиненко Артем" {
+		t.Fatalf("TitleCase(extra whitespace) = %q, want %q", got, "Логвиненко Артем")
+	}
+}
+
+func TestTitleCase_Empty(t *testing.T) {
+	if got := TitleCase("   "); got != "" {
+		t.Fatalf("TitleCase(blank) = %q, want empty", got)
+	}
+}

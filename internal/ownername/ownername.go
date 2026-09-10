@@ -1,7 +1,9 @@
 // Package ownername нормализует свободный текст владельца из банковской
-// выписки для сопоставления с записью Owner в БД: отбрасывает стоп-слова
-// организационно-правовой формы, приводит регистр, схлопывает пробельные
-// символы и делает сравнение независимым от порядка слов.
+// выписки: Normalize/Match — для сопоставления с записью Owner в БД
+// (отбрасывает стоп-слова организационно-правовой формы, приводит регистр,
+// схлопывает пробельные символы, не зависит от порядка слов); TitleCase —
+// для отображения ФИО, часто приходящего из выписки/импорта сплошным
+// капсом (сохраняет порядок слов, приводит регистр к обычному виду).
 package ownername
 
 import (
@@ -51,6 +53,40 @@ func Normalize(raw string) string {
 	}
 	sort.Strings(kept)
 	return strings.Join(kept, " ")
+}
+
+// TitleCase приводит ФИО (или отдельное слово ФИО - фамилию/имя/отчество)
+// к обычному отображаемому виду независимо от исходного регистра: первая
+// буква каждого слова - заглавная, остальные буквы - строчные. Словом
+// считается последовательность букв между пробелами и дефисами, так что
+// двойные фамилии тоже приводятся корректно ("ПЕТРОВ-ВОДКИН" -> "Петров-Водкин").
+func TitleCase(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	words := strings.Fields(raw)
+	for i, w := range words {
+		words[i] = titleCaseHyphenated(w)
+	}
+	return strings.Join(words, " ")
+}
+
+func titleCaseHyphenated(word string) string {
+	parts := strings.Split(word, "-")
+	for i, p := range parts {
+		parts[i] = titleCaseWord(p)
+	}
+	return strings.Join(parts, "-")
+}
+
+func titleCaseWord(word string) string {
+	if word == "" {
+		return word
+	}
+	lower := []rune(strings.ToLower(word))
+	lower[0] = unicode.ToUpper(lower[0])
+	return string(lower)
 }
 
 // Candidate — владелец из БД, с которым сравнивается значение из выписки.
