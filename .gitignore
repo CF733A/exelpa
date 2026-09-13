@@ -11,4 +11,5 @@ tmp/
 bin/
 openspec/
 .claude/
+.opencode/.claude/
 .opencode/
