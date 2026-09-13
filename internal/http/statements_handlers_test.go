@@ -130,7 +130,7 @@ func newStatementsTestRouter(transactions *fakeStatementTransactionRepo, transit
 	app := &run.App{
 		Statements: application.NewStatementService(transactions, transit),
 	}
-	return &chiRouterWrapper{handler: newRouter(app)}
+	return newChiRouterWrapper(app)
 }
 
 func TestHandleStatementsList_MissingGroupID(t *testing.T) {

@@ -4,13 +4,18 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	sessionmw "exelpa-v2/internal/middleware"
 	"exelpa-v2/internal/run"
 	"exelpa-v2/internal/web"
 )
+
+// sessionTTL — скользящий срок жизни сессии (см. docs/new.md)
+const sessionTTL = 5 * time.Hour
 
 // newRouter собирает маршруты веб-интерфейса
 func newRouter(app *run.App) *chi.Mux {
@@ -28,40 +33,57 @@ func newRouter(app *run.App) *chi.Mux {
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
 
 	r.Route("/api", func(r chi.Router) {
-		r.Route("/groups", func(r chi.Router) {
-			r.Get("/", handleGroupsList(app))
-			r.Post("/", handleGroupsCreate(app))
-			r.Put("/{id}", handleGroupsUpdate(app))
-			r.Delete("/{id}", handleGroupsDelete(app))
-		})
+		// единственный маршрут /api без проверки сессии
+		r.Post("/auth/login", handleAuthLogin(app))
 
-		r.Route("/companies", func(r chi.Router) {
-			r.Get("/", handleCompaniesList(app))
-			r.Post("/", handleCompaniesCreate(app))
-			r.Put("/{id}", handleCompaniesUpdate(app))
-			r.Delete("/{id}", handleCompaniesDelete(app))
-		})
+		r.Group(func(r chi.Router) {
+			r.Use(sessionmw.RequireSession([]byte(app.JWTSecret), sessionTTL))
 
-		r.Route("/banks", func(r chi.Router) {
-			r.Get("/", handleBanksList(app))
-			r.Post("/", handleBanksCreate(app))
-			r.Put("/{id}", handleBanksUpdate(app))
-			r.Delete("/{id}", handleBanksDelete(app))
-		})
+			r.Post("/auth/logout", handleAuthLogout(app))
+			r.Get("/auth/me", handleAuthMe(app))
 
-		r.Route("/accounts", func(r chi.Router) {
-			r.Get("/", handleAccountsList(app))
-			r.Post("/", handleAccountsCreate(app))
-			r.Put("/{id}", handleAccountsUpdate(app))
-			r.Delete("/{id}", handleAccountsDelete(app))
+			r.Route("/groups", func(r chi.Router) {
+				r.Get("/", handleGroupsList(app))
+				r.Post("/", handleGroupsCreate(app))
+				r.Put("/{id}", handleGroupsUpdate(app))
+				r.Delete("/{id}", handleGroupsDelete(app))
+			})
 
-			r.Route("/import", func(r chi.Router) {
-				r.Post("/", handleAccountsImportStart(app))
-				r.Post("/{session_id}/resolve", handleAccountsImportResolve(app))
+			r.Route("/companies", func(r chi.Router) {
+				r.Get("/", handleCompaniesList(app))
+				r.Post("/", handleCompaniesCreate(app))
+				r.Put("/{id}", handleCompaniesUpdate(app))
+				r.Delete("/{id}", handleCompaniesDelete(app))
+			})
+
+			r.Route("/banks", func(r chi.Router) {
+				r.Get("/", handleBanksList(app))
+				r.Post("/", handleBanksCreate(app))
+				r.Put("/{id}", handleBanksUpdate(app))
+				r.Delete("/{id}", handleBanksDelete(app))
+			})
+
+			r.Route("/accounts", func(r chi.Router) {
+				r.Get("/", handleAccountsList(app))
+				r.Post("/", handleAccountsCreate(app))
+				r.Put("/{id}", handleAccountsUpdate(app))
+				r.Delete("/{id}", handleAccountsDelete(app))
+
+				r.Route("/import", func(r chi.Router) {
+					r.Post("/", handleAccountsImportStart(app))
+					r.Post("/{session_id}/resolve", handleAccountsImportResolve(app))
+				})
+			})
+
+			r.Route("/statements", func(r chi.Router) {
+				r.Get("/", handleStatementsList(app))
+
+				r.Route("/import", func(r chi.Router) {
+					r.Post("/", handleStatementsImportStart(app))
+					r.Post("/{session_id}/resolve", handleStatementsImportResolve(app))
+				})
 			})
 		})
-
-		r.Get("/statements", handleStatementsList(app))
 
 		r.NotFound(handleAPINotFound)
 		r.MethodNotAllowed(handleAPINotFound)

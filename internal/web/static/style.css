@@ -1,6 +1,6 @@
 :root{--yellow:#f6c927;--lime:#b8ed18;--bg:#f5f6f8;--text:#171717;--muted:#7b7f87;--line:#e5e7eb}
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
-header{height:86px;background:var(--yellow);display:flex;align-items:center;padding:0 34px;font-size:25px;font-weight:700}
+header{height:86px;background:var(--yellow);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 34px;font-size:25px;font-weight:700}
 .app{display:flex;min-height:calc(100vh - 86px)}
 .main-nav{width:235px;background:#fff;border-right:1px solid var(--line);padding:20px 13px}
 .nav-btn,.sub-btn{width:100%;border:0;background:transparent;cursor:pointer;text-align:left;border-radius:10px;font-size:14px}
@@ -100,3 +100,14 @@ button.primary:active{
 .statement-table thead th{background:#fafafa;font-size:12px;color:var(--muted);font-weight:700}
 .statement-table tbody tr:last-child td{border-bottom:0}
 .statement-table tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0;background:#fafafa}
+
+/* авторизация */
+.logout-btn{font:inherit;font-size:14px;font-weight:600;border:1px solid rgba(0,0,0,.22);background:rgba(255,255,255,.55);color:#171717;padding:10px 20px;border-radius:10px;cursor:pointer}
+.logout-btn:hover{background:#fff}
+.auth-gate{display:none;position:fixed;inset:0;z-index:60;background:var(--bg);align-items:center;justify-content:center;padding:24px}
+.auth-gate.visible{display:flex}
+.auth-card{width:100%;max-width:380px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:30px 28px 26px;box-shadow:0 12px 34px rgba(17,17,17,.07)}
+.auth-title{font-size:25px;font-weight:700;margin:0 0 22px}
+.auth-card .field{max-width:none}
+.auth-card .action{width:100%;margin-top:6px}
+.auth-card .action:disabled{opacity:.55;cursor:default}

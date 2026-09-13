@@ -1,3 +1,78 @@
+// ---- ВРЕМЕННЫЙ МОК АВТОРИЗАЦИИ (admin / admin) — удалить при подключении бэкенда ----
+const AUTH_MOCK=true;
+function mockAuthResponse(url,opts){
+ if(!AUTH_MOCK||!url.startsWith('/api/auth/'))return null;
+ const ok=(body,status)=>new Response(JSON.stringify(body),{status:status||200,headers:{'Content-Type':'application/json'}});
+ if(url.startsWith('/api/auth/login')){
+  let c={};try{c=JSON.parse((opts&&opts.body)||'{}')}catch(e){}
+  if(c.username==='admin'&&c.password==='admin'){sessionStorage.setItem('mockAuth','1');return ok({username:'admin'})}
+  return ok({error:'Неверный логин или пароль.'},401);
+ }
+ if(url.startsWith('/api/auth/logout')){sessionStorage.removeItem('mockAuth');return ok({})}
+ if(url.startsWith('/api/auth/me'))return sessionStorage.getItem('mockAuth')?ok({username:'admin'}):ok({error:'unauthorized'},401);
+ return null;
+}
+
+// ---- единая обёртка над fetch: cookie идут автоматически, 401 => разлогин ----
+async function apiFetch(url,options){
+ const opts=Object.assign({credentials:'same-origin'},options||{});
+ const mocked=mockAuthResponse(url,opts);
+ if(mocked)return mocked;
+ let res;
+ try{
+  res=await fetch(url,opts);
+ }catch(e){
+  throw new Error('Сервер недоступен. Проверьте соединение.');
+ }
+ if(res.status===401&&!opts.skipAuthRedirect){showLoginScreen();throw new Error('unauthorized')}
+ return res;
+}
+
+// ---- экраны авторизации ----
+function showLoginScreen(msg){
+ document.getElementById('appRoot').hidden=true;
+ const gate=document.getElementById('authGate');
+ gate.classList.add('visible');
+ const err=document.getElementById('loginError');
+ if(msg){err.textContent=msg;err.style.display='block'}else{err.style.display='none'}
+ document.getElementById('loginPassword').value='';
+}
+function showApp(){
+ document.getElementById('authGate').classList.remove('visible');
+ document.getElementById('appRoot').hidden=false;
+}
+async function doLogin(e){
+ e.preventDefault();
+ const btn=document.getElementById('loginSubmit'),err=document.getElementById('loginError');
+ err.style.display='none';btn.disabled=true;
+ try{
+  const res=await apiFetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},skipAuthRedirect:true,body:JSON.stringify({username:document.getElementById('loginUsername').value.trim(),password:document.getElementById('loginPassword').value})});
+  if(!res.ok){
+   const data=await res.json().catch(()=>null);
+   err.textContent=(data&&(data.error||data.detail))||(res.status===401?'Неверный логин или пароль.':'Не удалось войти.');
+   err.style.display='block';
+   return false;
+  }
+  document.getElementById('loginPassword').value='';
+  showApp();
+ }catch(ex){
+  err.textContent=ex.message||'Не удалось войти.';err.style.display='block';
+ }finally{btn.disabled=false}
+ return false;
+}
+async function doLogout(){
+ try{await apiFetch('/api/auth/logout',{method:'POST',skipAuthRedirect:true})}catch(e){}
+ showLoginScreen();
+}
+async function checkAuth(){
+ try{
+  const res=await apiFetch('/api/auth/me',{skipAuthRedirect:true});
+  if(res.ok){showApp();return}
+ }catch(e){}
+ showLoginScreen();
+}
+document.addEventListener('DOMContentLoaded',checkAuth);
+
 const navs=['groups','companies','accounts','banks','statements','history'];
 function section(name,btn){
  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');
@@ -30,7 +105,7 @@ function picked(f){if(!f)return;const n=document.getElementById('fileName'),st=d
 let banksCache=[];
 function showBanks(id){loadBanks().then(()=>show(id))}
 async function loadBanks(){
- const res=await fetch('/api/banks');
+ const res=await apiFetch('/api/banks');
  banksCache=(await res.json())||[];
  renderBanksView();renderBanksEditSelect();renderBanksDeleteSelect();
  return banksCache;
@@ -70,7 +145,7 @@ async function createBank(){
  const err=document.getElementById('bankAddError');
  err.style.display='none';
  const body={name:document.getElementById('bankAddName').value.trim(),bik:document.getElementById('bankAddBik').value.trim()||null};
- const res=await fetch('/api/banks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await apiFetch('/api/banks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
   err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
@@ -85,7 +160,7 @@ async function saveBankChanges(){
  error.style.display='none';
  if(!id){error.textContent='Сначала выберите банк.';error.style.display='block';return}
  const body={name:document.getElementById('editBankName').value.trim(),bik:document.getElementById('editBankBik').value.trim()||null};
- const res=await fetch('/api/banks/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await apiFetch('/api/banks/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
   error.textContent=data.error||'Ошибка запроса.';error.style.display='block';
@@ -96,8 +171,7 @@ async function saveBankChanges(){
 }
 function openDeleteBankConfirm(){
  const s=document.getElementById('deleteBankSelect'),id=s.value;
- if(!id){setMsg('bankDeleteError','Сначала выберите банк.',true);return}
- clearMsg('bankDeleteError');
+ if(!id){alert('Сначала выберите банк.');return}
  const b=banksCache.find(x=>String(x.id)===id);
  document.getElementById('deleteBankText').textContent='Вы действительно хотите удалить банк «'+(b?b.name:'')+'»?';
  document.getElementById('deleteBankModal').style.display='flex';
@@ -106,28 +180,337 @@ function closeDeleteBankConfirm(){document.getElementById('deleteBankModal').sty
 async function confirmDeleteBank(){
  const s=document.getElementById('deleteBankSelect'),id=s.value;
  if(!id)return;
- const res=await fetch('/api/banks/'+id,{method:'DELETE'});
+ const res=await apiFetch('/api/banks/'+id,{method:'DELETE'});
  closeDeleteBankConfirm();
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));
-  setMsg('bankDeleteError',data.error||'Ошибка удаления.',true);
+  alert(data.error||'Ошибка удаления.');
   return;
  }
  s.value='';
  await loadBanks();
- setMsg('bankDeleteError','Банк удалён.',false);
 }
 
-function setupDropZone(z,i,n,s){const zone=document.getElementById(z),input=document.getElementById(i),name=document.getElementById(n),status=document.getElementById(s);if(!zone||!input)return;function setFile(f){if(!f)return;name.textContent=f.name;status.textContent='Файл выбран. Готов к импорту.'}input.addEventListener('change',()=>setFile(input.files[0]));['dragenter','dragover'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.add('dragover')}));['dragleave','drop'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.remove('dragover')}));zone.addEventListener('drop',e=>setFile(e.dataTransfer.files[0]))}
-function importStatementFile(){const i=document.getElementById('statementFileInput'),s=document.getElementById('statementImportStatus');s.textContent=i.files.length?'Файл выбран. Готов к импорту.':'Сначала выберите или перетащите файл.'}
-document.addEventListener('DOMContentLoaded',()=>{setupDropZone('statementDropZone','statementFileInput','statementFileName','statementImportStatus')});
+// --- Просмотр выписок: группа -> (компания) -> (счёт) -> тип счёта -> период ---
+let statementsPage=1;
+const statementsPageSize=20;
 
-function openDeleteGroupConfirm(){const s=document.getElementById('deleteGroupSelect');if(!s.value){setMsg('groupDeleteError','Сначала выберите группу.',true);return}clearMsg('groupDeleteError');document.getElementById('deleteGroupConfirmInput').value='';document.getElementById('deleteGroupError').style.display='none';document.getElementById('deleteGroupModal').style.display='flex';setTimeout(()=>document.getElementById('deleteGroupConfirmInput').focus(),50)}function closeDeleteGroupConfirm(){document.getElementById('deleteGroupModal').style.display='none'}async function confirmDeleteGroup(){const i=document.getElementById('deleteGroupConfirmInput'),e=document.getElementById('deleteGroupError');if(i.value.trim().toLowerCase()!=='удалить'){e.textContent='Введите слово «удалить» для подтверждения.';e.style.display='block';i.focus();return}const s=document.getElementById('deleteGroupSelect'),id=s.value;const res=await fetch('/api/groups/'+id,{method:'DELETE'});if(!res.ok){const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));e.textContent=data.error||'Ошибка удаления.';e.style.display='block';return}closeDeleteGroupConfirm();s.value='';await loadGroups();setMsg('groupDeleteError','Группа удалена.',false)}
+// сумма хранится в копейках - отображаем рублями и копейками через запятую,
+// с разделением тысяч рублей пробелом (например, 150000 -> "1 500,00")
+function formatKopecks(amount){
+ const value=amount||0;
+ const negative=value<0;
+ const abs=Math.abs(value);
+ const rub=Math.floor(abs/100);
+ const kop=abs%100;
+ const rubStr=String(rub).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+ return (negative?'-':'')+rubStr+','+String(kop).padStart(2,'0');
+}
+
+async function showStatementsView(){
+ await Promise.all([loadGroups(),loadCompanies()]);
+ const groupSel=document.getElementById('statementGroup');
+ groupSel.innerHTML='<option value="">Выберите группу</option>'+groupsCache.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+ groupSel.value='';
+ renderStatementCompanies();
+ resetStatementAccounts();
+ document.getElementById('statementViewError').style.display='none';
+ document.getElementById('statementResultWrap').style.display='none';
+ show('statements-view');
+}
+function renderStatementCompanies(){
+ const groupId=document.getElementById('statementGroup').value;
+ const list=groupId?companiesCache.filter(c=>String(c.group_id)===groupId):companiesCache;
+ const sel=document.getElementById('statementCompany');
+ sel.innerHTML='<option value="">Все компании</option>'+list.map(c=>`<option value="${c.id}">${displayCompanyName(c)}</option>`).join('');
+ sel.value='';
+}
+function onStatementGroupChange(){
+ renderStatementCompanies();
+ resetStatementAccounts();
+}
+function resetStatementAccounts(){
+ const sel=document.getElementById('statementAccount');
+ sel.innerHTML='<option value="">Все счета</option>';
+ sel.value='';
+ sel.disabled=true;
+}
+async function onStatementCompanyChange(){
+ const ownerId=document.getElementById('statementCompany').value;
+ resetStatementAccounts();
+ if(!ownerId)return;
+ const res=await apiFetch('/api/accounts?owner_id='+ownerId+'&page_size=1000');
+ const data=await res.json();
+ const sel=document.getElementById('statementAccount');
+ (data.items||[]).forEach(a=>{
+  const o=document.createElement('option');
+  o.value=a.id;o.textContent=a.number+' — '+a.bank_name;
+  sel.appendChild(o);
+ });
+ sel.disabled=false;
+}
+
+function validateStatementFilters(){
+ const err=document.getElementById('statementViewError');
+ err.style.display='none';
+ const group=document.getElementById('statementGroup').value;
+ const kind=document.getElementById('statementAccountKind').value;
+ const from=document.getElementById('statementDateFrom').value;
+ const to=document.getElementById('statementDateTo').value;
+ if(!group||!kind||!from||!to){
+  err.textContent='Заполните группу, тип счёта, дату начала и дату окончания.';
+  err.style.display='block';
+  return false;
+ }
+ if(from>to){
+  err.textContent='Дата начала не может быть позже даты окончания.';
+  err.style.display='block';
+  return false;
+ }
+ return true;
+}
+
+function viewStatements(){
+ if(!validateStatementFilters())return;
+ statementsPage=1;
+ loadStatementsPage();
+}
+
+async function loadStatementsPage(){
+ const params=new URLSearchParams();
+ params.set('group_id',document.getElementById('statementGroup').value);
+ const company=document.getElementById('statementCompany').value;
+ if(company)params.set('company_id',company);
+ const account=document.getElementById('statementAccount').value;
+ if(account)params.set('account_id',account);
+ params.set('account_type',document.getElementById('statementAccountKind').value);
+ params.set('date_from',document.getElementById('statementDateFrom').value);
+ params.set('date_to',document.getElementById('statementDateTo').value);
+ params.set('page',statementsPage);
+ params.set('page_size',statementsPageSize);
+
+ const res=await apiFetch('/api/statements?'+params.toString());
+ const data=await res.json().catch(()=>null);
+ if(!res.ok){
+  const err=document.getElementById('statementViewError');
+  err.textContent=(data&&data.error)||'Ошибка запроса.';
+  err.style.display='block';
+  document.getElementById('statementResultWrap').style.display='none';
+  return;
+ }
+ renderStatementResult(data);
+}
+
+function renderStatementResult(data){
+ const isTransit=document.getElementById('statementAccountKind').value==='transit';
+ const items=data.items||[];
+ const totals=data.totals||{};
+
+ const headCols=['Дата','№ документа','Контрагент','Дебет','Кредит','Назначение платежа'];
+ if(isTransit)headCols.push('Валюта','Дебет ₽','Кредит ₽');
+
+ let html='<thead><tr>'+headCols.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>';
+ if(!items.length){
+  html+='<tr><td colspan="'+headCols.length+'" class="muted">Операции не найдены.</td></tr>';
+ }else{
+  items.forEach(it=>{
+   html+='<tr>'+
+    '<td>'+it.date+'</td>'+
+    '<td>'+(it.document_number||'')+'</td>'+
+    '<td>'+(it.counterparty_name||'')+'</td>'+
+    '<td>'+formatKopecks(it.debit_amount)+'</td>'+
+    '<td>'+formatKopecks(it.credit_amount)+'</td>'+
+    '<td>'+(it.purpose||'')+'</td>'+
+    (isTransit?('<td>'+(it.currency||'')+'</td><td>'+formatKopecks(it.rur_debit_amount)+'</td><td>'+formatKopecks(it.rur_credit_amount)+'</td>'):'')+
+   '</tr>';
+  });
+ }
+ html+='</tbody><tfoot><tr class="statement-totals-row"><td colspan="3">Итого</td><td>'+formatKopecks(totals.debit_amount)+'</td><td>'+formatKopecks(totals.credit_amount)+'</td><td></td>'+
+  (isTransit?('<td></td><td>'+formatKopecks(totals.rur_debit_amount)+'</td><td>'+formatKopecks(totals.rur_credit_amount)+'</td>'):'')+
+  '</tr></tfoot>';
+ document.getElementById('statementTable').innerHTML=html;
+
+ const diff=document.getElementById('statementDifference');
+ diff.textContent='Разница: '+formatKopecks(totals.difference)+(isTransit?' · Разница (₽): '+formatKopecks(totals.rur_difference):'');
+
+ document.getElementById('statementResultWrap').style.display='block';
+ renderStatementPagination(data);
+}
+
+function renderStatementPagination(data){
+ const el=document.getElementById('statementPagination');
+ el.innerHTML='';
+ if(!data.total)return;
+ const pageSize=data.page_size||statementsPageSize;
+ const totalPages=Math.max(1,Math.ceil(data.total/pageSize));
+
+ const prev=document.createElement('button');
+ prev.className='action';prev.type='button';prev.textContent='← Назад';
+ prev.disabled=data.page<=1;
+ prev.onclick=()=>{statementsPage=data.page-1;loadStatementsPage()};
+
+ const info=document.createElement('span');
+ info.className='small';info.style.margin='0 14px';
+ info.textContent='Страница '+data.page+' из '+totalPages+' (всего операций: '+data.total+')';
+
+ const next=document.createElement('button');
+ next.className='action';next.type='button';next.textContent='Вперёд →';
+ next.disabled=data.page>=totalPages;
+ next.onclick=()=>{statementsPage=data.page+1;loadStatementsPage()};
+
+ el.appendChild(prev);el.appendChild(info);el.appendChild(next);
+}
+// --- Импорт выписок: drag&drop-очередь + пауза на диалог "новый счёт" ---
+let statementImportQueue=[];
+let statementImportActive=false;
+let statementImportCurrentSessionId=null;
+
+function setupStatementImportDropZone(){
+ const zone=document.getElementById('statementDropZone');
+ const input=document.getElementById('statementFileInput');
+ if(!zone||!input)return;
+
+ function enqueue(fileList){
+  const files=[...fileList].filter(Boolean);
+  if(!files.length)return;
+  statementImportQueue.push(...files);
+  document.getElementById('statementFileName').textContent=
+   statementImportQueue.length===1?statementImportQueue[statementImportQueue.length-1].name:(statementImportQueue.length+' файл(ов) в очереди');
+  processStatementImportQueue();
+ }
+
+ input.addEventListener('change',()=>{enqueue(input.files);input.value=''});
+ ['dragenter','dragover'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();e.stopPropagation();zone.classList.add('dragover')}));
+ ['dragleave','drop'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();e.stopPropagation();zone.classList.remove('dragover')}));
+ zone.addEventListener('drop',e=>enqueue(e.dataTransfer.files));
+}
+document.addEventListener('DOMContentLoaded',setupStatementImportDropZone);
+
+async function processStatementImportQueue(){
+ if(statementImportActive||!statementImportQueue.length)return;
+ statementImportActive=true;
+ const file=statementImportQueue.shift();
+ document.getElementById('statementImportStatus').textContent='Обрабатывается: '+file.name+'…';
+
+ const form=new FormData();
+ form.append('file',file,file.name);
+ try{
+  const res=await apiFetch('/api/statements/import',{method:'POST',body:form});
+  const data=await res.json().catch(()=>null);
+  if(!res.ok){
+   logStatementImportReport({filename:file.name,error:(data&&data.error)||'Ошибка импорта.'});
+   statementImportActive=false;
+   afterStatementImportStep();
+   return;
+  }
+  await handleStatementImportOutcome(data);
+ }catch(e){
+  logStatementImportReport({filename:file.name,error:'Сетевая ошибка при импорте.'});
+  statementImportActive=false;
+  afterStatementImportStep();
+ }
+}
+
+function afterStatementImportStep(){
+ document.getElementById('statementImportStatus').textContent=
+  statementImportQueue.length?'Ожидание следующего файла в очереди…':'Импорт завершён.';
+ processStatementImportQueue();
+}
+
+async function handleStatementImportOutcome(data){
+ if(data&&data.session_id){
+  statementImportCurrentSessionId=data.session_id;
+  await showStatementAccountDialog(data);
+  return;
+ }
+ logStatementImportReport(data);
+ statementImportActive=false;
+ afterStatementImportStep();
+}
+
+function logStatementImportReport(report){
+ const log=document.getElementById('statementImportReportsLog');
+ if(!log||!report)return;
+ const row=document.createElement('div');
+ row.className='log';
+ const status=report.cancelled?'Отменён':(report.error?'Ошибка':'Успешно');
+ const details=report.error?report.error:('Сохранено строк: '+(report.rows_inserted||0));
+ row.innerHTML='<span class="muted">'+(report.filename||'')+'</span><b>'+status+'</b><span>'+details+'</span>';
+ log.prepend(row);
+}
+
+async function sendStatementImportResolve(decision){
+ const sessionId=statementImportCurrentSessionId;
+ const res=await apiFetch('/api/statements/import/'+sessionId+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(decision)});
+ if(res.status===404){
+  const data=await res.json().catch(()=>({error:'Сессия импорта не найдена или устарела, загрузите файл заново'}));
+  showNotice(data.error||'Сессия импорта устарела.',true);
+  statementImportQueue=[];
+  statementImportCurrentSessionId=null;
+  statementImportActive=false;
+  document.getElementById('statementFileInput').value='';
+  document.getElementById('statementFileName').textContent='Файл не выбран';
+  document.getElementById('statementImportStatus').textContent='Сессия импорта устарела. Загрузите файл заново.';
+  return;
+ }
+ const data=await res.json().catch(()=>null);
+ statementImportCurrentSessionId=null;
+ if(!res.ok){
+  showNotice((data&&data.error)||'Ошибка импорта.',true);
+  statementImportActive=false;
+  afterStatementImportStep();
+  return;
+ }
+ await handleStatementImportOutcome(data);
+}
+
+// --- Диалог "новый счёт" ---
+async function showStatementAccountDialog(pause){
+ await Promise.all([loadCompanies(),loadBanks()]); // всегда свежие списки владельцев/банков
+ document.getElementById('statementAccountPrompt').textContent=
+  'Счёт «'+pause.account_number+'» не найден в базе. Добавить?';
+ const hints=[];
+ if(pause.bank_hint)hints.push('Судя по формату файла, вероятный банк: '+pause.bank_hint);
+ if(pause.owner_hint)hints.push('Судя по выписке, вероятный владелец: '+pause.owner_hint);
+ document.getElementById('statementAccountHints').textContent=hints.join(' · ');
+
+ const ownerSel=document.getElementById('statementAccountOwner');
+ ownerSel.innerHTML='<option value="">Выберите владельца</option>'+companiesCache.map(c=>`<option value="${c.id}">${displayCompanyName(c)}</option>`).join('');
+ ownerSel.value='';
+ const bankSel=document.getElementById('statementAccountBank');
+ bankSel.innerHTML='<option value="">Выберите банк</option>'+banksCache.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+ bankSel.value='';
+ document.getElementById('statementAccountNumber').value=pause.account_number;
+ document.getElementById('statementAccountTransit').checked=false;
+ document.getElementById('statementAccountError').style.display='none';
+ document.getElementById('statementAccountModal').style.display='flex';
+}
+async function statementAccountCancel(){
+ document.getElementById('statementAccountModal').style.display='none';
+ await sendStatementImportResolve({action:'cancel'});
+}
+async function statementAccountCreate(){
+ const err=document.getElementById('statementAccountError');
+ err.style.display='none';
+ const ownerId=document.getElementById('statementAccountOwner').value;
+ const bankId=document.getElementById('statementAccountBank').value;
+ if(!ownerId||!bankId){err.textContent='Выберите владельца и банк.';err.style.display='block';return}
+ const decision={
+  action:'create',
+  owner_id:parseInt(ownerId,10),
+  bank_id:parseInt(bankId,10),
+  is_transit:document.getElementById('statementAccountTransit').checked,
+ };
+ document.getElementById('statementAccountModal').style.display='none';
+ await sendStatementImportResolve(decision);
+}
+
+function openDeleteGroupConfirm(){const s=document.getElementById('deleteGroupSelect');if(!s.value){alert('Сначала выберите группу.');return}document.getElementById('deleteGroupConfirmInput').value='';document.getElementById('deleteGroupError').style.display='none';document.getElementById('deleteGroupModal').style.display='flex';setTimeout(()=>document.getElementById('deleteGroupConfirmInput').focus(),50)}function closeDeleteGroupConfirm(){document.getElementById('deleteGroupModal').style.display='none'}async function confirmDeleteGroup(){const i=document.getElementById('deleteGroupConfirmInput'),e=document.getElementById('deleteGroupError');if(i.value.trim().toLowerCase()!=='удалить'){e.textContent='Введите слово «удалить» для подтверждения.';e.style.display='block';i.focus();return}const s=document.getElementById('deleteGroupSelect'),id=s.value;const res=await apiFetch('/api/groups/'+id,{method:'DELETE'});if(!res.ok){const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));e.textContent=data.error||'Ошибка удаления.';e.style.display='block';return}closeDeleteGroupConfirm();s.value='';await loadGroups()}
 
 let groupsCache=[];
 function showGroups(id){loadGroups().then(()=>show(id))}
 async function loadGroups(){
- const res=await fetch('/api/groups');
+ const res=await apiFetch('/api/groups');
  groupsCache=(await res.json())||[];
  renderGroupsView();renderGroupsEditSelect();renderGroupsDeleteSelect();renderGroupSelectsForCompanies();
  return groupsCache;
@@ -162,7 +545,7 @@ function loadGroupForEdit(){
 async function createGroup(){
  const input=document.getElementById('groupAddName'),err=document.getElementById('groupAddError');
  err.style.display='none';
- const res=await fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value.trim()})});
+ const res=await apiFetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value.trim()})});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
   err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
@@ -176,7 +559,7 @@ async function saveGroupEdit(){
  err.style.display='none';
  if(!id){err.textContent='Сначала выберите группу.';err.style.display='block';return}
  const name=document.getElementById('groupEditName').value.trim();
- const res=await fetch('/api/groups/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+ const res=await apiFetch('/api/groups/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
   err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
@@ -202,7 +585,7 @@ function renderGroupSelectsForCompanies(){
 }
 async function loadCompanies(groupId){
  const url='/api/companies'+(groupId?('?group_id='+groupId):'');
- const res=await fetch(url);
+ const res=await apiFetch(url);
  companiesCache=(await res.json())||[];
  renderCompaniesView();renderCompaniesEditSelect();renderCompaniesDeleteSelect();
  return companiesCache;
@@ -252,7 +635,7 @@ async function createCompany(){
   middle_name:document.getElementById('companyMiddleName').value.trim(),
   company_name:document.getElementById('companyName').value.trim(),
  };
- const res=await fetch('/api/companies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await apiFetch('/api/companies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
   err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
@@ -277,7 +660,7 @@ async function saveCompanyChanges(){
   middle_name:document.getElementById('editMiddleName').value.trim(),
   company_name:document.getElementById('editCompanyName').value.trim(),
  };
- const res=await fetch('/api/companies/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await apiFetch('/api/companies/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
   err.textContent=data.error||'Ошибка запроса.';err.style.display='block';
@@ -288,8 +671,7 @@ async function saveCompanyChanges(){
 }
 function openDeleteCompanyConfirm(){
  const s=document.getElementById('deleteCompanySelect'),id=s.value;
- if(!id){setMsg('companyDeleteError','Сначала выберите компанию.',true);return}
- clearMsg('companyDeleteError');
+ if(!id){alert('Сначала выберите компанию.');return}
  const c=companiesCache.find(x=>String(x.id)===id);
  document.getElementById('deleteCompanyText').textContent='Вы действительно хотите удалить компанию «'+(c?displayCompanyName(c):'')+'»?';
  document.getElementById('deleteCompanyModal').style.display='flex';
@@ -298,16 +680,15 @@ function closeDeleteCompanyConfirm(){document.getElementById('deleteCompanyModal
 async function confirmDeleteCompany(){
  const s=document.getElementById('deleteCompanySelect'),id=s.value;
  if(!id)return;
- const res=await fetch('/api/companies/'+id,{method:'DELETE'});
+ const res=await apiFetch('/api/companies/'+id,{method:'DELETE'});
  closeDeleteCompanyConfirm();
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));
-  setMsg('companyDeleteError',data.error||'Ошибка удаления.',true);
+  alert(data.error||'Ошибка удаления.');
   return;
  }
  s.value='';
  await loadCompanies();
- setMsg('companyDeleteError','Компания удалена.',false);
 }
 
 let accountsPage=1;
@@ -315,17 +696,16 @@ const accountsPageSize=20;
 let accountEditItems=[];
 let accountDeleteItems=[];
 
-// единый способ показать сообщение: инлайн-блок .error внутри карточки
-// (успешное сообщение - тот же блок с классом .ok). Всплывающих окон и alert() нет.
-function setMsg(id,message,isError){
- const el=document.getElementById(id);
- if(!el)return;
- if(!message){el.style.display='none';el.textContent='';return}
- el.textContent=message;
- el.className=isError?'error':'error ok';
- el.style.display='block';
+// стилизованное уведомление вместо window.alert() (тот же паттерн модалок,
+// что и подтверждение удаления) - для успеха/ошибки операций со счетами и импорта
+function showNotice(message,isError){
+ document.getElementById('noticeModalTitle').textContent=isError?'Ошибка':'Готово';
+ const text=document.getElementById('noticeModalMessage');
+ text.textContent=message;
+ text.className=isError?'modal-error':'hint';
+ document.getElementById('noticeModal').style.display='flex';
 }
-function clearMsg(id){setMsg(id,'')}
+function closeNotice(){document.getElementById('noticeModal').style.display='none'}
 
 async function showAccounts(id){
  await Promise.all([loadCompanies(),loadBanks(),loadGroups()]);
@@ -363,7 +743,7 @@ async function loadAccountsView(){
  if(bank)params.set('bank_id',bank);
  params.set('page',accountsPage);
  params.set('page_size',accountsPageSize);
- const res=await fetch('/api/accounts?'+params.toString());
+ const res=await apiFetch('/api/accounts?'+params.toString());
  const data=await res.json();
  renderAccountsList(data);
 }
@@ -410,19 +790,18 @@ async function createAccount(){
  const bankId=document.getElementById('accountAddBank').value;
  const number=document.getElementById('accountAddNumber').value.trim();
  const isTransit=document.getElementById('accountAddTransit').checked;
- clearMsg('accountAddError');
  const body={owner_id:ownerId?parseInt(ownerId,10):0,bank_id:bankId?parseInt(bankId,10):0,number,is_transit:isTransit};
- const res=await fetch('/api/accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await apiFetch('/api/accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
-  setMsg('accountAddError',data.error||'Ошибка запроса.',true);
+  showNotice(data.error||'Ошибка запроса.',true);
   return;
  }
  document.getElementById('accountAddOwner').value='';
  document.getElementById('accountAddBank').value='';
  document.getElementById('accountAddNumber').value='';
  document.getElementById('accountAddTransit').checked=false;
- setMsg('accountAddError','Счёт добавлен.',false);
+ showNotice('Счёт добавлен');
 }
 
 async function loadAccountsForEdit(){
@@ -430,11 +809,10 @@ async function loadAccountsForEdit(){
  const choice=document.getElementById('accountEditChoice');
  const form=document.getElementById('accountEditForm');
  const select=document.getElementById('accountEditSelect');
- clearMsg('accountEditError');
  select.innerHTML='<option value="">Выберите счёт</option>';
  form.style.display='none';
  if(!ownerId){choice.style.display='none';return}
- const res=await fetch('/api/accounts?owner_id='+ownerId+'&page_size=1000');
+ const res=await apiFetch('/api/accounts?owner_id='+ownerId+'&page_size=1000');
  const data=await res.json();
  accountEditItems=data.items||[];
  accountEditItems.forEach(a=>{
@@ -458,19 +836,18 @@ function loadAccountForEdit(){
 }
 async function saveAccountChanges(){
  const id=document.getElementById('accountEditSelect').value;
- if(!id){setMsg('accountEditError','Сначала выберите счёт.',true);return}
- clearMsg('accountEditError');
+ if(!id)return;
  const body={number:document.getElementById('accountEditNumber').value.trim(),bank_id:parseInt(document.getElementById('accountEditBank').value,10)};
- const res=await fetch('/api/accounts/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await apiFetch('/api/accounts/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка запроса.'}));
-  setMsg('accountEditError',data.error||'Ошибка запроса.',true);
+  showNotice(data.error||'Ошибка запроса.',true);
   return;
  }
+ showNotice('Изменения сохранены');
  await loadAccountsForEdit();
  document.getElementById('accountEditSelect').value=id;
  loadAccountForEdit();
- setMsg('accountEditError','Изменения сохранены.',false);
 }
 
 async function loadAccountsForDelete(){
@@ -478,11 +855,10 @@ async function loadAccountsForDelete(){
  const choice=document.getElementById('accountDeleteChoice');
  const confirmBox=document.getElementById('accountDeleteConfirm');
  const select=document.getElementById('accountDeleteSelect');
- clearMsg('accountDeleteError');
  select.innerHTML='<option value="">Выберите счёт</option>';
  confirmBox.style.display='none';
  if(!ownerId){choice.style.display='none';return}
- const res=await fetch('/api/accounts?owner_id='+ownerId+'&page_size=1000');
+ const res=await apiFetch('/api/accounts?owner_id='+ownerId+'&page_size=1000');
  const data=await res.json();
  accountDeleteItems=data.items||[];
  accountDeleteItems.forEach(a=>{
@@ -513,16 +889,16 @@ function closeDeleteAccountConfirm(){document.getElementById('deleteAccountModal
 async function confirmDeleteAccount(){
  const id=document.getElementById('accountDeleteSelect').value;
  if(!id)return;
- const res=await fetch('/api/accounts/'+id,{method:'DELETE'});
+ const res=await apiFetch('/api/accounts/'+id,{method:'DELETE'});
  closeDeleteAccountConfirm();
  if(!res.ok){
   const data=await res.json().catch(()=>({error:'Ошибка удаления.'}));
-  setMsg('accountDeleteError',data.error||'Ошибка удаления.',true);
+  showNotice(data.error||'Ошибка удаления.',true);
   return;
  }
+ showNotice('Счёт удалён');
  document.getElementById('accountDeleteSelect').value='';
  await loadAccountsForDelete();
- setMsg('accountDeleteError','Счёт удалён.',false);
 }
 
 let importQueue=[];
@@ -559,7 +935,7 @@ async function processImportQueue(){
  const form=new FormData();
  form.append('file',file,file.name);
  try{
-  const res=await fetch('/api/accounts/import',{method:'POST',body:form});
+  const res=await apiFetch('/api/accounts/import',{method:'POST',body:form});
   const data=await res.json().catch(()=>null);
   if(!res.ok){
    logImportReport({filename:file.name,error:(data&&data.error)||'Ошибка импорта.'});
@@ -607,10 +983,10 @@ function logImportReport(report){
 
 async function sendImportResolve(decision){
  const sessionId=importCurrentSessionId;
- const res=await fetch('/api/accounts/import/'+sessionId+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(decision)});
+ const res=await apiFetch('/api/accounts/import/'+sessionId+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(decision)});
  if(res.status===404){
   const data=await res.json().catch(()=>({error:'Сессия импорта не найдена или устарела, загрузите файл заново'}));
-  logImportReport({filename:'',error:data.error||'Сессия импорта устарела.'});
+  showNotice(data.error||'Сессия импорта устарела.',true);
   importQueue=[];
   importCurrentSessionId=null;
   importActive=false;
@@ -622,7 +998,7 @@ async function sendImportResolve(decision){
  const data=await res.json().catch(()=>null);
  importCurrentSessionId=null;
  if(!res.ok){
-  logImportReport({filename:'',error:(data&&data.error)||'Ошибка импорта.'});
+  showNotice((data&&data.error)||'Ошибка импорта.',true);
   importActive=false;
   afterImportStep();
   return;
@@ -719,69 +1095,4 @@ async function importBankCreate(){
  const bik=document.getElementById('importBankBik').value.trim();
  document.getElementById('importBankModal').style.display='none';
  await sendImportResolve({bank_name:name,bik:bik||null});
-}
-
-// --- Просмотр выписок: группа -> компания -> счёт -> период ---
-let statementAccounts=[];
-async function showStatementsView(){
- await Promise.all([loadGroups(),loadCompanies(),loadBanks()]);
- const groupSel=document.getElementById('statementGroup');
- groupSel.innerHTML='<option value="">Выберите группу</option>'+groupsCache.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
- groupSel.value='';
- renderStatementCompanies();
- clearMsg('statementViewError');
- document.getElementById('statementResult').style.display='none';
- show('statements-view');
-}
-function renderStatementCompanies(){
- const groupId=document.getElementById('statementGroup').value;
- const list=groupId?companiesCache.filter(c=>String(c.group_id)===groupId):companiesCache;
- const sel=document.getElementById('statementCompany');
- sel.innerHTML='<option value="">Выберите компанию</option>'+list.map(c=>`<option value="${c.id}">${displayCompanyName(c)}</option>`).join('');
- sel.value='';
-}
-function onStatementGroupChange(){
- renderStatementCompanies();
- resetStatementAccounts();
-}
-function resetStatementAccounts(){
- statementAccounts=[];
- document.getElementById('statementAccount').innerHTML='<option value="">Все счета</option>';
-}
-async function onStatementCompanyChange(){
- const ownerId=document.getElementById('statementCompany').value;
- resetStatementAccounts();
- if(!ownerId)return;
- const res=await fetch('/api/accounts?owner_id='+ownerId+'&page_size=1000');
- const data=await res.json();
- statementAccounts=data.items||[];
- const sel=document.getElementById('statementAccount');
- statementAccounts.forEach(a=>{
-  const o=document.createElement('option');
-  o.value=a.id;o.textContent=a.number+' — '+a.bank_name;
-  sel.appendChild(o);
- });
-}
-function viewStatements(){
- const group=document.getElementById('statementGroup').value;
- const company=document.getElementById('statementCompany').value;
- const accountId=document.getElementById('statementAccount').value;
- const from=document.getElementById('statementDateFrom').value;
- const to=document.getElementById('statementDateTo').value;
- const result=document.getElementById('statementResult');
- result.style.display='none';
- if(!group||!company||!from||!to){
-  setMsg('statementViewError','Заполните все поля для просмотра выписки.',true);
-  return;
- }
- if(from>to){
-  setMsg('statementViewError','Дата начала не может быть позже даты окончания.',true);
-  return;
- }
- clearMsg('statementViewError');
- const rows=accountId?statementAccounts.filter(x=>String(x.id)===accountId):statementAccounts;
- result.innerHTML=rows.length
-  ? rows.map(a=>'<div class="log"><span class="muted">'+from+' — '+to+'</span><b>'+a.number+'</b><span>'+a.bank_name+' · операции появятся после подключения выписок</span></div>').join('')
-  : '<div class="log"><span class="muted">—</span><b>—</b><span>У выбранной компании нет счетов.</span></div>';
- result.style.display='block';
 }

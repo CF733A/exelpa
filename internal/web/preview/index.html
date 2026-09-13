@@ -5,10 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EXELPA</title>
 
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="static/style.css">
 </head>
 <body>
-<header>EXELPA</header>
+<div id="authGate" class="auth-gate">
+<form class="auth-card" id="loginForm" onsubmit="return doLogin(event)">
+<div class="auth-title">EXELPA</div>
+<label class="field"><span>Логин</span><input id="loginUsername" autocomplete="username" required></label>
+<label class="field"><span>Пароль</span><input id="loginPassword" type="password" autocomplete="current-password" required></label>
+<div id="loginError" class="error" style="display:none"></div>
+<button class="action" id="loginSubmit" type="submit">Войти</button>
+</form>
+</div>
+
+<div id="appRoot" hidden>
+<header><span>EXELPA</span><button class="logout-btn" type="button" onclick="doLogout()">Выйти</button></header>
 <div class="app">
 <nav class="main-nav">
 <button class="nav-btn active" onclick="section('groups',this)">Группа компаний</button>
@@ -62,7 +73,7 @@
 
 <section id="groups-add" class="panel"><h2>Добавить группу</h2><div class="card"><label class="field"><span>Название группы</span><input id="groupAddName"></label><div id="groupAddError" class="error" style="display:none"></div><button class="action" type="button" onclick="createGroup()">Добавить</button></div></section>
 <section id="groups-edit" class="panel"><h2>Изменить группу</h2><div class="card"><label class="field"><span>Группа</span><select id="groupEditSelect" onchange="loadGroupForEdit()"><option value="">Выберите группу</option></select></label><label class="field"><span>Новое название</span><input id="groupEditName"></label><div id="groupEditError" class="error" style="display:none"></div><button class="action" type="button" onclick="saveGroupEdit()">Изменить</button></div></section>
-<section id="groups-delete" class="panel"><h2>Удалить группу</h2><div class="card"><label class="field"><span>Группа</span><select id="deleteGroupSelect"><option value="">Выберите группу</option></select></label><div id="groupDeleteError" class="error" style="display:none"></div><button class="action" type="button" onclick="openDeleteGroupConfirm()">Удалить</button></div></section>
+<section id="groups-delete" class="panel"><h2>Удалить группу</h2><div class="card"><label class="field"><span>Группа</span><select id="deleteGroupSelect"><option value="">Выберите группу</option></select></label><button class="action" type="button" onclick="openDeleteGroupConfirm()">Удалить</button></div></section>
 <div id="deleteGroupModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Подтверждение удаления</h3><p>Для подтверждения введите <b>удалить</b>.</p><input id="deleteGroupConfirmInput" type="text" placeholder="Введите: удалить" autocomplete="off"><div id="deleteGroupError" class="modal-error" style="display:none"></div><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteGroupConfirm()">Отмена</button><button class="danger" type="button" onclick="confirmDeleteGroup()">Удалить</button></div></div></div>
 
 <section id="companies-view" class="panel"><h2>Компании</h2><p>ИП и ООО находятся в одной сущности.</p><div class="card"><label class="field"><span>Группа</span><select id="companyFilter" onchange="filterCompanies()"><option value="">Все группы</option></select></label></div><div class="list" id="companyList"></div></section>
@@ -90,11 +101,11 @@
 <button class="primary" type="button" onclick="saveCompanyChanges()">Сохранить изменения</button>
 </div>
 </section>
-<section id="companies-delete" class="panel"><h2>Удалить компанию</h2><div class="card"><label class="field"><span>Компания</span><select id="deleteCompanySelect"><option value="">Выберите компанию</option></select></label><div id="companyDeleteError" class="error" style="display:none"></div><button class="action" type="button" onclick="openDeleteCompanyConfirm()">Удалить</button></div></section>
+<section id="companies-delete" class="panel"><h2>Удалить компанию</h2><div class="card"><label class="field"><span>Компания</span><select id="deleteCompanySelect"><option value="">Выберите компанию</option></select></label><button class="action" type="button" onclick="openDeleteCompanyConfirm()">Удалить</button></div></section>
 <div id="deleteCompanyModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Удаление компании</h3><p id="deleteCompanyText">Вы действительно хотите удалить выбранную компанию?</p><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteCompanyConfirm()">Нет</button><button class="danger" type="button" onclick="confirmDeleteCompany()">Да</button></div></div></div>
 
 <section id="accounts-view" class="panel"><h2>Счета</h2><p>Фильтры объединяются через «И».</p><div class="card"><div class="form-grid"><label class="field"><span>Владелец</span><select id="accountOwnerFilter" onchange="onAccountFilterChange()"><option value="">Все владельцы</option></select></label><label class="field"><span>Банк</span><select id="accountBankFilter" onchange="onAccountFilterChange()"><option value="">Все банки</option></select></label></div></div><div class="list" id="accountList"></div><div class="pagination" id="accountPagination"></div></section>
-<section id="accounts-add" class="panel"><h2>Добавить счёт</h2><div class="card"><label class="field"><span>Владелец</span><select id="accountAddOwner"><option value="">Выберите владельца</option></select></label><label class="field"><span>Банк</span><select id="accountAddBank"><option value="">Выберите банк</option></select></label><label class="field"><span>Номер счёта</span><input id="accountAddNumber" placeholder="Только цифры"></label><label class="field" style="display:flex;align-items:center;gap:8px;"><input id="accountAddTransit" type="checkbox" style="width:16px;height:16px;min-width:16px;flex:0 0 auto;margin:0;padding:0"><span style="margin:0;font-weight:400">Транзитный счёт</span></label><div id="accountAddError" class="error" style="display:none"></div><button class="action" type="button" onclick="createAccount()">Добавить</button></div></section>
+<section id="accounts-add" class="panel"><h2>Добавить счёт</h2><div class="card"><label class="field"><span>Владелец</span><select id="accountAddOwner"><option value="">Выберите владельца</option></select></label><label class="field"><span>Банк</span><select id="accountAddBank"><option value="">Выберите банк</option></select></label><label class="field"><span>Номер счёта</span><input id="accountAddNumber" placeholder="Только цифры"></label><label class="field" style="display:flex;align-items:center;gap:8px;"><input id="accountAddTransit" type="checkbox"><span style="margin:0">Транзитный счёт</span></label><button class="action" type="button" onclick="createAccount()">Добавить</button></div></section>
 <section id="accounts-edit" class="panel">
 <h2>Изменить счёт</h2>
 
@@ -128,7 +139,6 @@
       <select id="accountEditBank"></select>
     </label>
   </div>
-  <div id="accountEditError" class="error" style="display:none;margin-top:14px;"></div>
   <button class="primary" type="button" onclick="saveAccountChanges()">Сохранить изменения</button>
 </div>
 </section>
@@ -142,7 +152,6 @@
       <option value="">Выберите владельца</option>
     </select>
   </label>
-  <div id="accountDeleteError" class="error" style="display:none"></div>
 </div>
 
 <div id="accountDeleteChoice" class="card" style="display:none;margin-top:16px;">
@@ -161,6 +170,7 @@
 </div>
 </section>
 <div id="deleteAccountModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Удаление счёта</h3><p id="deleteAccountModalText">Вы действительно хотите удалить выбранный счёт?</p><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteAccountConfirm()">Нет</button><button class="danger" type="button" onclick="confirmDeleteAccount()">Да</button></div></div></div>
+<div id="noticeModal" class="modal-overlay" style="display:none"><div class="modal"><h3 id="noticeModalTitle"></h3><p id="noticeModalMessage"></p><div class="modal-actions"><button class="primary" type="button" style="margin:0" onclick="closeNotice()">ОК</button></div></div></div>
 <section id="accounts-import" class="panel"><h2>Импорт счетов</h2><div class="card import-card">
 <h3>Загрузка файла</h3><p class="import-description">Перетащите один или несколько файлов в область ниже или выберите их на компьютере. Файлы обрабатываются строго по очереди.</p>
 <div id="accountDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл(ы) сюда</div><div class="drop-subtitle">или</div>
@@ -236,17 +246,17 @@
   <button class="primary" type="button" onclick="saveBankChanges()">Сохранить изменения</button>
 </div>
 </section>
-<section id="banks-delete" class="panel"><h2>Удалить банк</h2><div class="card"><label class="field"><span>Банк</span><select id="deleteBankSelect"><option value="">Выберите существующий банк</option></select></label><div id="bankDeleteError" class="error" style="display:none"></div><button class="action" type="button" onclick="openDeleteBankConfirm()">Удалить</button></div></section>
+<section id="banks-delete" class="panel"><h2>Удалить банк</h2><div class="card"><label class="field"><span>Банк</span><select id="deleteBankSelect"><option value="">Выберите существующий банк</option></select></label><button class="action" type="button" onclick="openDeleteBankConfirm()">Удалить</button></div></section>
 <div id="deleteBankModal" class="modal-overlay" style="display:none"><div class="modal"><h3>Удаление банка</h3><p id="deleteBankText">Вы действительно хотите удалить выбранный банк?</p><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeDeleteBankConfirm()">Нет</button><button class="danger" type="button" onclick="confirmDeleteBank()">Да</button></div></div></div>
 
 <section id="statements-view" class="panel">
-<h2>Просмотр выписок</h2>
-<p>Выберите параметры, чтобы посмотреть выписку по счёту.</p>
+<h2>Просмотр выписки</h2>
+<p>Выберите параметры, чтобы посмотреть операции по счетам группы за период.</p>
 
 <div class="card">
   <div class="form-grid">
     <label class="field">
-      <span>Группа</span>
+      <span>Группа <b>*</b></span>
       <select id="statementGroup" onchange="onStatementGroupChange()">
         <option value="">Выберите группу</option>
       </select>
@@ -254,14 +264,14 @@
     <label class="field">
       <span>Компания</span>
       <select id="statementCompany" onchange="onStatementCompanyChange()">
-        <option value="">Выберите компанию</option>
+        <option value="">Все компании</option>
       </select>
     </label>
   </div>
 
   <div class="form-grid">
     <label class="field">
-      <span>Тип счёта</span>
+      <span>Тип счёта <b>*</b></span>
       <select id="statementAccountKind">
         <option value="regular">Обычные счета</option>
         <option value="transit">Транзитные счета</option>
@@ -269,7 +279,7 @@
     </label>
     <label class="field">
       <span>Счёт</span>
-      <select id="statementAccount">
+      <select id="statementAccount" disabled>
         <option value="">Все счета</option>
       </select>
     </label>
@@ -277,11 +287,11 @@
 
   <div class="form-grid">
     <label class="field">
-      <span>Дата начала</span>
+      <span>Дата начала <b>*</b></span>
       <input id="statementDateFrom" type="date">
     </label>
     <label class="field">
-      <span>Дата окончания</span>
+      <span>Дата окончания <b>*</b></span>
       <input id="statementDateTo" type="date">
     </label>
   </div>
@@ -290,22 +300,41 @@
   <button class="action" type="button" onclick="viewStatements()">Показать выписку</button>
 </div>
 
-<div class="history" id="statementResult" style="display:none"></div>
+<div id="statementResultWrap" style="display:none;margin-top:22px">
+<div class="statement-table-wrap"><table class="statement-table" id="statementTable"></table></div>
+<div id="statementDifference" class="small" style="margin-top:10px"></div>
+<div class="pagination" id="statementPagination"></div>
+</div>
 </section>
 
 <section id="statements-import" class="panel"><h2>Импорт выписок</h2><div class="card import-card">
-<h3>Загрузка файла</h3><p class="import-description">Перетащите файл в область ниже или выберите его на компьютере.</p>
-<div id="statementDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл сюда</div><div class="drop-subtitle">или</div>
-<label class="unified-file-button">Выбрать файл<input id="statementFileInput" type="file" hidden></label><div id="statementFileName" class="unified-file-name">Файл не выбран</div></div>
-<button class="primary" type="button" onclick="importStatementFile()">Импортировать</button><div id="statementImportStatus" class="import-status"></div></div></section>
+<h3>Загрузка файла</h3><p class="import-description">Перетащите один или несколько файлов (xlsx/zip) в область ниже или выберите их на компьютере. Файлы обрабатываются строго по очереди.</p>
+<div id="statementDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл(ы) сюда</div><div class="drop-subtitle">или</div>
+<label class="unified-file-button">Выбрать файлы<input id="statementFileInput" type="file" multiple hidden></label><div id="statementFileName" class="unified-file-name">Файл не выбран</div></div>
+<div id="statementImportStatus" class="import-status"></div></div>
+<div class="history" id="statementImportReportsLog"></div></section>
+
+<div id="statementAccountModal" class="modal-overlay" style="display:none"><div class="modal">
+<h3>Новый счёт</h3>
+<p id="statementAccountPrompt" class="hint"></p>
+<p id="statementAccountHints" class="small"></p>
+<label class="field"><span>Владелец</span><select id="statementAccountOwner"><option value="">Выберите владельца</option></select></label>
+<label class="field"><span>Банк</span><select id="statementAccountBank"><option value="">Выберите банк</option></select></label>
+<label class="field"><span>Номер счёта</span><input id="statementAccountNumber" disabled></label>
+<label class="field" style="display:flex;align-items:center;gap:8px;"><input id="statementAccountTransit" type="checkbox"><span style="margin:0">Транзитный счёт</span></label>
+<div id="statementAccountError" class="modal-error" style="display:none"></div>
+<div class="modal-actions">
+<button class="modal-cancel" type="button" onclick="statementAccountCancel()">Нет</button>
+<button class="primary" type="button" style="margin:0" onclick="statementAccountCreate()">Да</button>
+</div>
+</div></div>
 <section id="statements-export" class="panel"><h2>Экспорт выписок</h2><div class="card"><label class="field"><span>Формат</span><select><option value="format1">Формат 1</option></select></label><button class="action">Экспортировать</button></div></section>
 
 <section id="history-all" class="panel"><h2>Все операции</h2><div class="history" id="allLogs"><div class="log"><span class="muted">—</span><b>Пример</b><span>Здесь будут логи операций</span></div></div></section>
 <section id="history-success" class="panel"><h2>Успешные операции</h2><div class="history" id="successLogs"><div class="log"><span class="muted">—</span><b>—</b><span>Успешных операций пока нет</span></div></div></section>
 <section id="history-failed" class="panel"><h2>Неуспешные операции</h2><div class="history" id="failedLogs"><div class="log"><span class="muted">—</span><b>—</b><span>Неуспешных операций пока нет</span></div></div></section>
 </main></div>
+</div>
 
-<script src="mock-api.js"></script>
-<script src="main.js"></script>
-<script src="state-toolbar.js"></script>
+<script src="static/main.js"></script>
 </body></html>

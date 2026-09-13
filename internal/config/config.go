@@ -12,6 +12,7 @@ type Config struct {
 	DBPassword string
 	DBName     string
 	ServerPort string
+	JWTSecret  string
 }
 
 func Load() (*Config, error) {
@@ -22,6 +23,7 @@ func Load() (*Config, error) {
 		DBPassword: os.Getenv("DB_PASSWORD"),
 		DBName:     os.Getenv("DB_NAME"),
 		ServerPort: os.Getenv("SERVER_PORT"),
+		JWTSecret:  os.Getenv("JWT_SECRET"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -49,6 +51,9 @@ func (c *Config) Validate() error {
 	}
 	if c.ServerPort == "" {
 		return fmt.Errorf("SERVER_PORT is empty")
+	}
+	if c.JWTSecret == "" {
+		return fmt.Errorf("JWT_SECRET is empty")
 	}
 
 	return nil

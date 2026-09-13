@@ -8,8 +8,11 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"exelpa-v2/internal/application"
+	"exelpa-v2/internal/auth"
+	sessionmw "exelpa-v2/internal/middleware"
 	"exelpa-v2/internal/models"
 	"exelpa-v2/internal/run"
 )
@@ -195,15 +198,34 @@ func newAccountsTestRouter(t *testing.T) (*chiRouterWrapper, *fakeAccountRepo) {
 	app := &run.App{
 		Accounts: application.NewAccountService(accountRepo, ownerRepo, bankRepo),
 	}
-	return &chiRouterWrapper{handler: newRouter(app)}, accountRepo
+	return newChiRouterWrapper(app), accountRepo
 }
 
-// chiRouterWrapper скрывает конкретный тип роутера от остального теста
+// chiRouterWrapper скрывает конкретный тип роутера от остального теста и
+// прикладывает валидную тестовую cookie сессии к каждому запросу (маршруты
+// /api/* защищены middleware.RequireSession)
 type chiRouterWrapper struct {
-	handler http.Handler
+	handler    http.Handler
+	authCookie *http.Cookie
+}
+
+// newChiRouterWrapper собирает роутер поверх app, выставляя тестовый JWTSecret
+// и подготавливая валидную cookie сессии для запросов через do()
+func newChiRouterWrapper(app *run.App) *chiRouterWrapper {
+	if app.JWTSecret == "" {
+		app.JWTSecret = testJWTSecret
+	}
+	token, exp := auth.NewToken(1, []byte(app.JWTSecret), time.Hour)
+	return &chiRouterWrapper{
+		handler:    newRouter(app),
+		authCookie: &http.Cookie{Name: sessionmw.CookieName, Value: token, Expires: exp},
+	}
 }
 
 func (w *chiRouterWrapper) do(req *http.Request) *httptest.ResponseRecorder {
+	if w.authCookie != nil {
+		req.AddCookie(w.authCookie)
+	}
 	rec := httptest.NewRecorder()
 	w.handler.ServeHTTP(rec, req)
 	return rec

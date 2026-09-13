@@ -8,7 +8,18 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header>EXELPA</header>
+<div id="authGate" class="auth-gate">
+<form class="auth-card" id="loginForm" onsubmit="return doLogin(event)">
+<div class="auth-title">EXELPA</div>
+<label class="field"><span>Логин</span><input id="loginUsername" autocomplete="username" required></label>
+<label class="field"><span>Пароль</span><input id="loginPassword" type="password" autocomplete="current-password" required></label>
+<div id="loginError" class="error" style="display:none"></div>
+<button class="action" id="loginSubmit" type="submit">Войти</button>
+</form>
+</div>
+
+<div id="appRoot" hidden>
+<header><span>EXELPA</span><button class="logout-btn" type="button" onclick="doLogout()">Выйти</button></header>
 <div class="app">
 <nav class="main-nav">
 <button class="nav-btn active" onclick="section('groups',this)">Группа компаний</button>
@@ -297,16 +308,33 @@
 </section>
 
 <section id="statements-import" class="panel"><h2>Импорт выписок</h2><div class="card import-card">
-<h3>Загрузка файла</h3><p class="import-description">Перетащите файл в область ниже или выберите его на компьютере.</p>
-<div id="statementDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл сюда</div><div class="drop-subtitle">или</div>
-<label class="unified-file-button">Выбрать файл<input id="statementFileInput" type="file" hidden></label><div id="statementFileName" class="unified-file-name">Файл не выбран</div></div>
-<button class="primary" type="button" onclick="importStatementFile()">Импортировать</button><div id="statementImportStatus" class="import-status"></div></div></section>
+<h3>Загрузка файла</h3><p class="import-description">Перетащите один или несколько файлов (xlsx/zip) в область ниже или выберите их на компьютере. Файлы обрабатываются строго по очереди.</p>
+<div id="statementDropZone" class="unified-drop-zone"><div class="drop-icon">↓</div><div class="drop-title">Перетащите файл(ы) сюда</div><div class="drop-subtitle">или</div>
+<label class="unified-file-button">Выбрать файлы<input id="statementFileInput" type="file" multiple hidden></label><div id="statementFileName" class="unified-file-name">Файл не выбран</div></div>
+<div id="statementImportStatus" class="import-status"></div></div>
+<div class="history" id="statementImportReportsLog"></div></section>
+
+<div id="statementAccountModal" class="modal-overlay" style="display:none"><div class="modal">
+<h3>Новый счёт</h3>
+<p id="statementAccountPrompt" class="hint"></p>
+<p id="statementAccountHints" class="small"></p>
+<label class="field"><span>Владелец</span><select id="statementAccountOwner"><option value="">Выберите владельца</option></select></label>
+<label class="field"><span>Банк</span><select id="statementAccountBank"><option value="">Выберите банк</option></select></label>
+<label class="field"><span>Номер счёта</span><input id="statementAccountNumber" disabled></label>
+<label class="field" style="display:flex;align-items:center;gap:8px;"><input id="statementAccountTransit" type="checkbox"><span style="margin:0">Транзитный счёт</span></label>
+<div id="statementAccountError" class="modal-error" style="display:none"></div>
+<div class="modal-actions">
+<button class="modal-cancel" type="button" onclick="statementAccountCancel()">Нет</button>
+<button class="primary" type="button" style="margin:0" onclick="statementAccountCreate()">Да</button>
+</div>
+</div></div>
 <section id="statements-export" class="panel"><h2>Экспорт выписок</h2><div class="card"><label class="field"><span>Формат</span><select><option value="format1">Формат 1</option></select></label><button class="action">Экспортировать</button></div></section>
 
 <section id="history-all" class="panel"><h2>Все операции</h2><div class="history" id="allLogs"><div class="log"><span class="muted">—</span><b>Пример</b><span>Здесь будут логи операций</span></div></div></section>
 <section id="history-success" class="panel"><h2>Успешные операции</h2><div class="history" id="successLogs"><div class="log"><span class="muted">—</span><b>—</b><span>Успешных операций пока нет</span></div></div></section>
 <section id="history-failed" class="panel"><h2>Неуспешные операции</h2><div class="history" id="failedLogs"><div class="log"><span class="muted">—</span><b>—</b><span>Неуспешных операций пока нет</span></div></div></section>
 </main></div>
+</div>
 
 <script src="/static/main.js"></script>
 </body></html>

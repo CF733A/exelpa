@@ -178,7 +178,7 @@ func newAccountsImportTestRouter(t *testing.T) (*chiRouterWrapper, *fakeAccountR
 		Accounts:      accountSvc,
 		AccountImport: importer.NewAccountImportEngine(ownerSvc, bankSvc, groupSvc, accountSvc),
 	}
-	return &chiRouterWrapper{handler: newRouter(app)}, accountRepo, ownerRepo, bankRepo, groupRepo
+	return newChiRouterWrapper(app), accountRepo, ownerRepo, bankRepo, groupRepo
 }
 
 func writeXLSXMultipart(t *testing.T, filename string, rows [][]string) (*bytes.Buffer, string) {

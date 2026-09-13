@@ -10,3 +10,5 @@ storage/err/
 tmp/
 bin/
 openspec/
+.claude/
+.opencode/
